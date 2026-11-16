@@ -102,8 +102,9 @@ export default function App(): React.JSX.Element {
         {/* View Switch: Detail View Placeholder vs. Main Home View */}
         {selectedHabit ? (
           <HabitDetailPlaceholder
-            habit={selectedHabit}
+            habit={habits.find((h) => h.id === selectedHabit.id) || selectedHabit}
             onBack={() => setSelectedHabit(null)}
+            onToggleComplete={handleToggleComplete}
           />
         ) : (
           <main className="space-y-6">
