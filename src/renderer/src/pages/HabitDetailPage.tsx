@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import { Habit } from '../types/habit'
 import {
   ArrowLeftIcon,
@@ -8,12 +9,11 @@ import {
   Flower2,
   CalendarIcon,
   ChevronRightIcon
-} from './Icons'
+} from '../components/Icons'
 import { Award, TrendingUp, Info, RotateCcw, Calendar as CalendarLucide, Zap } from 'lucide-react'
 
-export interface HabitDetailPlaceholderProps {
-  habit: Habit
-  onBack: () => void
+export interface HabitDetailPageProps {
+  habits: Habit[]
   onToggleComplete?: (id: string, e: React.MouseEvent) => void
 }
 
@@ -35,7 +35,7 @@ export interface DayCompletion {
   note?: string
 }
 
-// 5-level color scales matching design.md section 5.6
+// 5-level color scales matching design specs
 const MINT_SCALE: [string, string, string, string, string] = [
   '#EFE8DC', // Level 0 (Empty light cream)
   '#C6E7D1', // Level 1 (Soft mint)
@@ -302,11 +302,14 @@ function getMonthLabels(weeks: DayData[][]): Array<{ col: number; label: string 
   return labels
 }
 
-export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
-  habit,
-  onBack,
+export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
+  habits,
   onToggleComplete
 }) => {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const habit = habits.find((h) => h.id === id)
+
   const [viewMode, setViewMode] = useState<HeatmapViewMode>('2026')
   const [colorTheme, setColorTheme] = useState<HeatmapTheme>('mint')
   const [selectedDateStr, setSelectedDateStr] = useState<string>(CURRENT_DATE_STR)
@@ -317,10 +320,17 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
     y: number
   } | null>(null)
 
-  // Local completion store initialized deterministically
+  // Local completion store initialized deterministically if habit exists
   const [completions, setCompletions] = useState<Record<string, DayCompletion>>(() =>
-    generateInitialCompletions(habit)
+    habit ? generateInitialCompletions(habit) : {}
   )
+
+  // Re-initialize completions if habit id changes
+  useEffect(() => {
+    if (habit) {
+      setCompletions(generateInitialCompletions(habit))
+    }
+  }, [habit?.id])
 
   // Auto-scroll heatmap to the right on load or view change so today/current month is visible
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -332,6 +342,7 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
 
   // Sync today's completion when habit prop changes
   useEffect(() => {
+    if (!habit) return
     setCompletions((prev) => {
       const current = prev[CURRENT_DATE_STR]
       const expectedLevel = habit.completedToday ? (current?.level && current.level > 0 ? current.level : 3) : 0
@@ -347,7 +358,7 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
         }
       }
     })
-  }, [habit.completedToday])
+  }, [habit?.completedToday])
 
   // Generate calendar weeks
   const weeks = useMemo(() => buildCalendarWeeks(viewMode), [viewMode])
@@ -359,10 +370,23 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
   }, [monthLabels])
 
   // Active color palette
-  const activeScale = colorTheme === 'mint' ? MINT_SCALE : ACCENT_SCALES[habit.color] || MINT_SCALE
+  const activeScale = useMemo(() => {
+    if (!habit) return MINT_SCALE
+    return colorTheme === 'mint' ? MINT_SCALE : ACCENT_SCALES[habit.color] || MINT_SCALE
+  }, [colorTheme, habit?.color])
 
   // Aggregate stats across the visible period
   const stats = useMemo(() => {
+    if (!habit) {
+      return {
+        totalCompletions: 0,
+        totalValidDays: 0,
+        consistencyRate: 0,
+        maxStreak: 0,
+        currentStreak: 0
+      }
+    }
+
     let totalCompletions = 0
     let totalValidDays = 0
     let maxStreak = 0
@@ -417,7 +441,7 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
       maxStreak: Math.max(maxStreak, habit.bestStreak),
       currentStreak: currentPeriodStreak > 0 ? currentPeriodStreak : habit.streak
     }
-  }, [weeks, completions, habit.bestStreak, habit.streak])
+  }, [weeks, completions, habit?.bestStreak, habit?.streak])
 
   // Monthly distribution breakdown for 2026/selected year
   const monthlyBreakdown = useMemo(() => {
@@ -485,6 +509,7 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
 
   // Toggle selected day between completed and uncompleted
   const handleToggleDayStatus = (dateStr: string) => {
+    if (!habit) return
     setCompletions((prev) => {
       const current = prev[dateStr] || { level: 0, count: 0 }
       const isNowDone = current.level === 0
@@ -528,12 +553,35 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
     }
   }
 
+  // Fallback if habit is not found
+  if (!habit) {
+    return (
+      <div className="w-full max-w-xl mx-auto py-16 text-center animate-in fade-in duration-200">
+        <div className="bg-white border-2 border-[#121212] rounded-3xl p-8 shadow-[5px_5px_0px_#121212]">
+          <span className="text-4xl mb-3 inline-block">🔍</span>
+          <h2 className="text-2xl font-black font-display text-[#121212] mb-2">Habit Not Found</h2>
+          <p className="text-sm text-[#5C5C66] mb-6 font-medium">
+            The habit you are looking for does not exist or may have been deleted.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="px-5 py-2.5 bg-[#FFD15C] text-[#121212] font-black text-xs rounded-xl border-2 border-[#121212] shadow-[2px_2px_0px_#121212] hover:bg-[#FFE082] cursor-pointer"
+          >
+            Back to Habits Overview
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="w-full max-w-5xl mx-auto py-4 animate-in fade-in duration-200">
       {/* Top Bar with Back Button & Quick Actions */}
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <button
-          onClick={onBack}
+          type="button"
+          onClick={() => navigate('/')}
           className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border-2 border-[#121212] bg-white text-[#121212] text-xs font-bold shadow-[2px_2px_0px_#121212] hover:bg-[#F2EDE0] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
         >
           <ArrowLeftIcon className="w-4 h-4" />
@@ -543,6 +591,7 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
         <div className="flex items-center gap-2">
           {/* Today Check-in Fast Button */}
           <button
+            type="button"
             onClick={handleToggleToday}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] transition-all cursor-pointer active:translate-x-0.5 active:translate-y-0.5 active:shadow-none ${
               habit.completedToday
@@ -670,6 +719,7 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
             {/* Color Palette Toggle: GitHub Mint vs Habit Accent */}
             <div className="flex items-center bg-[#F8F5EC] p-1 rounded-xl border-2 border-[#121212] shadow-[1.5px_1.5px_0px_#121212]">
               <button
+                type="button"
                 onClick={() => setColorTheme('mint')}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   colorTheme === 'mint'
@@ -681,6 +731,7 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
                 Mint
               </button>
               <button
+                type="button"
                 onClick={() => setColorTheme('accent')}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer capitalize ${
                   colorTheme === 'accent'
@@ -696,6 +747,7 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
             {/* Year / Period Selector */}
             <div className="flex items-center bg-[#F8F5EC] p-1 rounded-xl border-2 border-[#121212] shadow-[1.5px_1.5px_0px_#121212]">
               <button
+                type="button"
                 onClick={() => setViewMode('last12Months')}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                   viewMode === 'last12Months'
@@ -706,6 +758,7 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
                 Last 12 Mo
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('2026')}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   viewMode === '2026'
@@ -716,6 +769,7 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
                 2026
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('2025')}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   viewMode === '2025'
@@ -938,6 +992,7 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
             {!isSelectedFuture ? (
               <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                 <button
+                  type="button"
                   onClick={() => handleCycleDayLevel(selectedDateStr)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] bg-white text-[#121212] text-xs font-bold shadow-[2px_2px_0px_#121212] hover:bg-[#F2EDE0] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer whitespace-nowrap"
                   title="Cycle completion level from 0 to 4"
@@ -947,6 +1002,7 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleToggleDayStatus(selectedDateStr)}
                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border-2 border-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer whitespace-nowrap ${
                     selectedEntry.level > 0
@@ -1059,7 +1115,8 @@ export const HabitDetailPlaceholder: React.FC<HabitDetailPlaceholderProps> = ({
           </div>
 
           <button
-            onClick={onBack}
+            type="button"
+            onClick={() => navigate('/')}
             className="w-full mt-4 py-2 px-4 rounded-xl border-2 border-[#121212] bg-[#FFD15C] text-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer flex items-center justify-center gap-1.5"
           >
             <span>Return to Habits Overview</span>

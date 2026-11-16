@@ -1,4 +1,5 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
 import { PlusIcon, SearchIcon, BellIcon, Smile, User } from './Icons'
 
 interface NavbarProps {
@@ -16,14 +17,14 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header className="w-full flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 pt-2">
       {/* User Greeting */}
       <div className="flex items-center justify-between">
-        <div>
-          <span className="text-xs font-semibold tracking-wider text-[#5C5C66] uppercase">
+        <Link to="/" className="group cursor-pointer block select-none" title="Go to Habits Overview">
+          <span className="text-xs font-semibold tracking-wider text-[#5C5C66] uppercase group-hover:text-[#121212] transition-colors">
             Welcome Back
           </span>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#121212] font-display flex items-center gap-2">
-            David <Smile className="w-6 h-6 text-[#121212]" />
+            David <Smile className="w-6 h-6 text-[#121212] group-hover:rotate-12 transition-transform" />
           </h1>
-        </div>
+        </Link>
 
         {/* Mobile quick actions */}
         <div className="flex items-center gap-2 md:hidden">
