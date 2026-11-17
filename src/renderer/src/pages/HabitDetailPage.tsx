@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Habit } from '../types/habit'
+import { getScheduledJsDays, getWeeklyTarget } from '../utils/schedule'
 import {
   ArrowLeftIcon,
   FlameIcon,
@@ -185,13 +186,15 @@ function generateInitialCompletions(habit: Habit): Record<string, DayCompletion>
     // General schedule adherence
     const hVal = hashString(habit.id + dateStr)
     const rand = (hVal % 100) / 100
+    const weeklyTarget = getWeeklyTarget(habit)
+    const scheduledDays = getScheduledJsDays(habit)
     let prob = 0.6
-    if (habit.schedule.includes('Every day') || habit.schedule.includes('Daily')) {
+    if (habit.frequency?.type === 'daily' || habit.schedule.includes('Every day') || habit.schedule.includes('Daily')) {
       prob = 0.88
-    } else if (habit.schedule.includes('4x a week')) {
-      prob = [1, 2, 4, 6].includes(dayOfWeek) ? 0.9 : 0.12
-    } else if (habit.schedule.includes('Mon, Wed, Fri')) {
-      prob = [1, 3, 5].includes(dayOfWeek) ? 0.92 : 0.08
+    } else if (scheduledDays && scheduledDays.length > 0) {
+      prob = scheduledDays.includes(dayOfWeek) ? 0.92 : 0.08
+    } else if (weeklyTarget !== null) {
+      prob = Math.min(0.95, (weeklyTarget / 7) * 1.1)
     }
 
     if (rand < prob) {

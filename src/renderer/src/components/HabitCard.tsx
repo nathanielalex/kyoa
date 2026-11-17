@@ -1,5 +1,6 @@
 import React from 'react'
 import { Habit } from '../types/habit'
+import { getWeeklyTarget } from '../utils/schedule'
 import {
   FlameIcon,
   CheckIcon,
@@ -51,6 +52,9 @@ const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
 export const HabitCard: React.FC<HabitCardProps> = ({ habit, onSelect, onToggleComplete }) => {
   const colorTheme = COLOR_MAP[habit.color] || COLOR_MAP.yellow
+  const weeklyTarget = getWeeklyTarget(habit)
+  const weeklyDone = habit.last7Days.filter(Boolean).length
+  const weeklyMet = weeklyTarget !== null && weeklyDone >= weeklyTarget
 
   return (
     <div
@@ -96,6 +100,19 @@ export const HabitCard: React.FC<HabitCardProps> = ({ habit, onSelect, onToggleC
                 <FlameIcon className="w-3.5 h-3.5 text-[#F36B4F]" />
                 <span>{habit.streak} Days</span>
               </div>
+
+              {/* Weekly Target Progress Badge (for Nx a week habits) */}
+              {weeklyTarget !== null && (
+                <div
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#121212] text-xs font-black shadow-[1.5px_1.5px_0px_#121212] ${
+                    weeklyMet ? 'bg-[#65C18C] text-[#121212]' : 'bg-[#F8F5EC] text-[#121212]'
+                  }`}
+                >
+                  <span>
+                    {weeklyDone}/{weeklyTarget} this week
+                  </span>
+                </div>
+              )}
 
               {/* Weekly Micro-Heatmap dots */}
               <div className="hidden sm:flex items-center gap-1 bg-[#F8F5EC] px-2 py-1 rounded-lg border border-[#121212]/30">
