@@ -81,7 +81,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
 
           {/* Filter Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pr-1 scrollbar-none">
             {FILTER_TABS.map((tab) => {
               const isActive = activeCategory === tab
               return (

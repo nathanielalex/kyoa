@@ -44,8 +44,8 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Middle & Right: Search Bar & Actions */}
       <div className="flex items-center gap-3 w-full md:w-auto flex-1 max-w-xl md:justify-end">
         {/* Search input matching reference with Lilac box on left */}
-        <div className="flex-1 max-w-md relative flex items-center bg-white border-2 border-[#121212] rounded-xl shadow-[3px_3px_0px_#121212] focus-within:shadow-[4px_4px_0px_#121212] transition-all">
-          <div className="w-10 h-10 flex items-center justify-center bg-[#C7B8F5] border-r-2 border-[#121212] text-[#121212] shrink-0">
+        <div className="flex-1 max-w-md relative flex items-center bg-white border-2 border-[#121212] rounded-xl shadow-[3px_3px_0px_#121212] focus-within:shadow-[4px_4px_0px_#121212] transition-all overflow-hidden">
+          <div className="w-10 self-stretch flex items-center justify-center bg-[#C7B8F5] border-r-2 border-[#121212] text-[#121212] shrink-0">
             <SearchIcon className="w-4 h-4" />
           </div>
           <input
