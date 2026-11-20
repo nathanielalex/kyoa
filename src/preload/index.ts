@@ -1,8 +1,44 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import { IPC_CHANNELS } from '../shared/ipc'
+import {
+  CreateHabitInput,
+  KyoaApi,
+  ListHabitsOptions,
+  UpdateHabitInput,
+  UpsertCompletionInput
+} from '../shared/types'
 
 // Custom APIs for renderer
-const api = {}
+const api: KyoaApi = {
+  habits: {
+    list: (options?: ListHabitsOptions) => ipcRenderer.invoke(IPC_CHANNELS.HABITS_LIST, options),
+    getById: (id: string, todayDate?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.HABITS_GET_BY_ID, id, todayDate),
+    create: (input: CreateHabitInput, todayDate?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.HABITS_CREATE, input, todayDate),
+    update: (id: string, input: UpdateHabitInput, todayDate?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.HABITS_UPDATE, id, input, todayDate),
+    setArchived: (id: string, archived: boolean, todayDate?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.HABITS_SET_ARCHIVED, id, archived, todayDate),
+    delete: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.HABITS_DELETE, id)
+  },
+  completions: {
+    listByHabit: (habitId: string, startDate: string, endDate: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.COMPLETIONS_LIST_BY_HABIT, habitId, startDate, endDate),
+    upsert: (input: UpsertCompletionInput, todayDate?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.COMPLETIONS_UPSERT, input, todayDate),
+    toggleToday: (habitId: string, todayDate?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.COMPLETIONS_TOGGLE_TODAY, habitId, todayDate)
+  },
+  settings: {
+    get: <T = unknown>(key: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET, key) as Promise<T | null>,
+    set: (key: string, value: unknown) =>
+      ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET, key, value),
+    getAll: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_ALL)
+  }
+}
 
 // Use `contextBridge` APIs to expose Electron APIs to
 // renderer only if context isolation is enabled, otherwise
