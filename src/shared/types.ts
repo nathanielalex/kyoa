@@ -72,7 +72,42 @@ export interface ListHabitsOptions {
   todayDate?: string // YYYY-MM-DD
 }
 
+export interface AuthUser {
+  id: string
+  username: string
+  displayName: string
+  createdAt: string
+}
+
+export interface RegisterInput {
+  username: string
+  displayName?: string
+  password: string
+}
+
+export interface LoginInput {
+  username: string
+  password: string
+}
+
+export interface AuthResult {
+  user: AuthUser
+  migratedLegacyData?: boolean
+}
+
+export interface AuthSessionState {
+  user: AuthUser | null
+  hasUsers: boolean
+  hasLegacyData: boolean
+}
+
 export interface KyoaApi {
+  auth: {
+    getSession: () => Promise<AuthSessionState>
+    register: (input: RegisterInput) => Promise<AuthResult>
+    login: (input: LoginInput) => Promise<AuthResult>
+    logout: () => Promise<void>
+  }
   habits: {
     list: (options?: ListHabitsOptions) => Promise<Habit[]>
     getById: (id: string, todayDate?: string) => Promise<Habit | null>

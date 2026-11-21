@@ -2,7 +2,9 @@ import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { closeDatabase, initDatabase } from './db/connection'
+import { restoreSession } from './auth/authService'
+import { closeAuthDatabase, initAuthDatabase } from './db/authConnection'
+import { closeDatabase } from './db/connection'
 import { registerIpcHandlers } from './ipc/registerHandlers'
 
 function createWindow(): void {
@@ -51,8 +53,9 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  // Initialize local SQLite database and register IPC handlers
-  initDatabase()
+  // Initialize central auth database, restore saved user session, and register IPC handlers
+  initAuthDatabase()
+  restoreSession()
   registerIpcHandlers()
 
   // IPC test
@@ -78,6 +81,7 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', () => {
   closeDatabase()
+  closeAuthDatabase()
 })
 
 // In this file you can include the rest of your app's specific main process

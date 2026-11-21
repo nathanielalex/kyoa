@@ -5,12 +5,20 @@ import {
   CreateHabitInput,
   KyoaApi,
   ListHabitsOptions,
+  LoginInput,
+  RegisterInput,
   UpdateHabitInput,
   UpsertCompletionInput
 } from '../shared/types'
 
 // Custom APIs for renderer
 const api: KyoaApi = {
+  auth: {
+    getSession: () => ipcRenderer.invoke(IPC_CHANNELS.AUTH_GET_SESSION),
+    register: (input: RegisterInput) => ipcRenderer.invoke(IPC_CHANNELS.AUTH_REGISTER, input),
+    login: (input: LoginInput) => ipcRenderer.invoke(IPC_CHANNELS.AUTH_LOGIN, input),
+    logout: () => ipcRenderer.invoke(IPC_CHANNELS.AUTH_LOGOUT)
+  },
   habits: {
     list: (options?: ListHabitsOptions) => ipcRenderer.invoke(IPC_CHANNELS.HABITS_LIST, options),
     getById: (id: string, todayDate?: string) =>

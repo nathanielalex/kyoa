@@ -1,4 +1,8 @@
 export const IPC_CHANNELS = {
+  AUTH_GET_SESSION: 'auth:getSession',
+  AUTH_REGISTER: 'auth:register',
+  AUTH_LOGIN: 'auth:login',
+  AUTH_LOGOUT: 'auth:logout',
   HABITS_LIST: 'habits:list',
   HABITS_GET_BY_ID: 'habits:getById',
   HABITS_CREATE: 'habits:create',

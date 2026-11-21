@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Habit } from '../types/habit'
-import { getScheduledJsDays, getWeeklyTarget } from '../utils/schedule'
+import { CompletionLevel, DayCompletion, Habit } from '../types/habit'
+import { formatDateStringUTC, getLocalDateString, parseDateStringUTC } from '../utils/schedule'
 import {
   ArrowLeftIcon,
   FlameIcon,
@@ -15,10 +15,10 @@ import { Award, TrendingUp, Info, RotateCcw, Calendar as CalendarLucide, Zap } f
 
 export interface HabitDetailPageProps {
   habits: Habit[]
-  onToggleComplete?: (id: string, e: React.MouseEvent) => void
+  onHabitUpdated?: (habit: Habit) => void
 }
 
-export type HeatmapViewMode = 'last12Months' | '2026' | '2025'
+export type HeatmapViewMode = 'last12Months' | 'currentYear' | 'previousYear'
 export type HeatmapTheme = 'mint' | 'accent'
 
 export interface DayData {
@@ -28,12 +28,6 @@ export interface DayData {
   isCurrentYear: boolean
   isToday: boolean
   isFuture: boolean
-}
-
-export interface DayCompletion {
-  level: 0 | 1 | 2 | 3 | 4
-  count: number
-  note?: string
 }
 
 // 5-level color scales matching design specs
@@ -71,25 +65,6 @@ const MONTH_FULL_NAMES = [
 ]
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-// Reference date for current runtime (2026-11-16)
-const CURRENT_DATE_STR = '2026-11-16'
-
-// Deterministic hash for reproducible pseudo-random data per habit
-function hashString(str: string): number {
-  let h = 0
-  for (let i = 0; i < str.length; i++) {
-    h = (Math.imul(31, h) + str.charCodeAt(i)) | 0
-  }
-  return Math.abs(h)
-}
-
-function formatDateString(d: Date): string {
-  const year = d.getUTCFullYear()
-  const month = String(d.getUTCMonth() + 1).padStart(2, '0')
-  const day = String(d.getUTCDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
 function formatDateDisplay(dateStr: string): string {
   const [y, m, d] = dateStr.split('-').map(Number)
   const date = new Date(Date.UTC(y, m - 1, d))
@@ -108,117 +83,13 @@ function formatDateFull(dateStr: string): string {
   return `${dayName}, ${monthName} ${d}, ${y}`
 }
 
-// Generate deterministic historical completion data for 2025 and 2026
-function generateInitialCompletions(habit: Habit): Record<string, DayCompletion> {
-  const result: Record<string, DayCompletion> = {}
-  const today = new Date(Date.UTC(2026, 10, 16)) // 2026-11-16
-
-  for (let offset = -700; offset <= 50; offset++) {
-    const d = new Date(today)
-    d.setUTCDate(today.getUTCDate() + offset)
-    const dateStr = formatDateString(d)
-    const dayOfWeek = d.getUTCDay()
-    const isFuture = offset > 0
-    const isToday = offset === 0
-
-    if (isFuture) {
-      result[dateStr] = { level: 0, count: 0, note: 'Upcoming scheduled routine' }
-      continue
-    }
-
-    if (isToday) {
-      result[dateStr] = {
-        level: habit.completedToday ? 3 : 0,
-        count: habit.completedToday ? 1 : 0,
-        note: habit.completedToday
-          ? 'Completed today! Streak continued.'
-          : 'Pending for today • Click to complete'
-      }
-      continue
-    }
-
-    // Last 7 days sync (offset -6 to -1)
-    if (offset >= -6 && offset < 0) {
-      const idx = 6 + offset
-      const isDone = habit.last7Days[idx] ?? false
-      const hVal = hashString(habit.id + dateStr)
-      const lvl = (isDone ? ((hVal % 3) + 2) : 0) as 0 | 1 | 2 | 3 | 4
-      result[dateStr] = {
-        level: lvl,
-        count: isDone ? 1 : 0,
-        note: isDone ? 'Target routine completed' : 'Rest day'
-      }
-      continue
-    }
-
-    // Current streak sync
-    const streakStartOffset = habit.completedToday ? -(habit.streak - 1) : -habit.streak
-    if (offset >= streakStartOffset && offset < 0) {
-      const hVal = hashString(habit.id + dateStr)
-      const lvl = (((hVal % 3) + 2) as 2 | 3 | 4)
-      result[dateStr] = {
-        level: lvl,
-        count: 1,
-        note: 'Active streak session'
-      }
-      continue
-    }
-
-    // Rest day immediately preceding current streak
-    if (offset === streakStartOffset - 1) {
-      result[dateStr] = { level: 0, count: 0, note: 'Rest day' }
-      continue
-    }
-
-    // All-time best streak window in early/mid 2026
-    const bestStreakStart = -190
-    if (offset >= bestStreakStart && offset < bestStreakStart + habit.bestStreak) {
-      const hVal = hashString(habit.id + dateStr)
-      const lvl = (((hVal % 2) + 3) as 3 | 4)
-      result[dateStr] = {
-        level: lvl,
-        count: 1,
-        note: 'Record streak session'
-      }
-      continue
-    }
-
-    // General schedule adherence
-    const hVal = hashString(habit.id + dateStr)
-    const rand = (hVal % 100) / 100
-    const weeklyTarget = getWeeklyTarget(habit)
-    const scheduledDays = getScheduledJsDays(habit)
-    let prob = 0.6
-    if (habit.frequency?.type === 'daily' || habit.schedule.includes('Every day') || habit.schedule.includes('Daily')) {
-      prob = 0.88
-    } else if (scheduledDays && scheduledDays.length > 0) {
-      prob = scheduledDays.includes(dayOfWeek) ? 0.92 : 0.08
-    } else if (weeklyTarget !== null) {
-      prob = Math.min(0.95, (weeklyTarget / 7) * 1.1)
-    }
-
-    if (rand < prob) {
-      const level = (((hVal % 4) + 1) as 1 | 2 | 3 | 4)
-      result[dateStr] = {
-        level,
-        count: level > 2 ? 2 : 1,
-        note: 'Regular scheduled session'
-      }
-    } else {
-      result[dateStr] = {
-        level: 0,
-        count: 0,
-        note: 'Rest / Missed day'
-      }
-    }
-  }
-
-  return result
-}
-
 // Build weeks columns (7 days per column, Sun to Sat)
-function buildCalendarWeeks(viewMode: HeatmapViewMode): DayData[][] {
-  const today = new Date(Date.UTC(2026, 10, 16)) // 2026-11-16
+function buildCalendarWeeks(
+  viewMode: HeatmapViewMode,
+  todayStr: string,
+  currentYear: number
+): DayData[][] {
+  const today = parseDateStringUTC(todayStr)
 
   if (viewMode === 'last12Months') {
     const dayOfWeek = today.getUTCDay()
@@ -233,14 +104,14 @@ function buildCalendarWeeks(viewMode: HeatmapViewMode): DayData[][] {
     for (let w = 0; w < 52; w++) {
       const week: DayData[] = []
       for (let d = 0; d < 7; d++) {
-        const dateStr = formatDateString(cur)
+        const dateStr = formatDateStringUTC(cur)
         week.push({
           date: new Date(cur),
           dateStr,
           dayOfWeek: cur.getUTCDay(),
           isCurrentYear: true,
-          isToday: dateStr === CURRENT_DATE_STR,
-          isFuture: cur > today
+          isToday: dateStr === todayStr,
+          isFuture: dateStr > todayStr
         })
         cur.setUTCDate(cur.getUTCDate() + 1)
       }
@@ -249,7 +120,7 @@ function buildCalendarWeeks(viewMode: HeatmapViewMode): DayData[][] {
     return weeks
   }
 
-  const targetYear = viewMode === '2026' ? 2026 : 2025
+  const targetYear = viewMode === 'currentYear' ? currentYear : currentYear - 1
   const jan1 = new Date(Date.UTC(targetYear, 0, 1))
   const dec31 = new Date(Date.UTC(targetYear, 11, 31))
 
@@ -264,15 +135,15 @@ function buildCalendarWeeks(viewMode: HeatmapViewMode): DayData[][] {
   while (cur <= endSaturday) {
     const week: DayData[] = []
     for (let d = 0; d < 7; d++) {
-      const dateStr = formatDateString(cur)
+      const dateStr = formatDateStringUTC(cur)
       const isYear = cur.getUTCFullYear() === targetYear
       week.push({
         date: new Date(cur),
         dateStr,
         dayOfWeek: cur.getUTCDay(),
         isCurrentYear: isYear,
-        isToday: dateStr === CURRENT_DATE_STR,
-        isFuture: cur > today
+        isToday: dateStr === todayStr,
+        isFuture: dateStr > todayStr
       })
       cur.setUTCDate(cur.getUTCDate() + 1)
     }
@@ -307,15 +178,19 @@ function getMonthLabels(weeks: DayData[][]): Array<{ col: number; label: string 
 
 export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
   habits,
-  onToggleComplete
+  onHabitUpdated
 }) => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const habit = habits.find((h) => h.id === id)
 
-  const [viewMode, setViewMode] = useState<HeatmapViewMode>('2026')
+  const todayStr = useMemo(() => getLocalDateString(), [])
+  const currentYear = useMemo(() => Number.parseInt(todayStr.slice(0, 4), 10), [todayStr])
+  const previousYear = currentYear - 1
+
+  const [viewMode, setViewMode] = useState<HeatmapViewMode>('currentYear')
   const [colorTheme, setColorTheme] = useState<HeatmapTheme>('mint')
-  const [selectedDateStr, setSelectedDateStr] = useState<string>(CURRENT_DATE_STR)
+  const [selectedDateStr, setSelectedDateStr] = useState<string>(todayStr)
   const [hoveredDay, setHoveredDay] = useState<{
     day: DayData
     entry: DayCompletion
@@ -323,17 +198,70 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
     y: number
   } | null>(null)
 
-  // Local completion store initialized deterministically if habit exists
-  const [completions, setCompletions] = useState<Record<string, DayCompletion>>(() =>
-    habit ? generateInitialCompletions(habit) : {}
-  )
+  const [completions, setCompletions] = useState<Record<string, DayCompletion>>({})
 
-  // Re-initialize completions if habit id changes
+  // Load persisted heatmap theme preference
   useEffect(() => {
-    if (habit) {
-      setCompletions(generateInitialCompletions(habit))
+    let isMounted = true
+    window.api.settings
+      .get<HeatmapTheme>('heatmapTheme')
+      .then((saved) => {
+        if (isMounted && (saved === 'mint' || saved === 'accent')) {
+          setColorTheme(saved)
+        }
+      })
+      .catch((error) => console.error('Failed to load heatmapTheme setting:', error))
+    return () => {
+      isMounted = false
     }
-  }, [habit?.id])
+  }, [])
+
+  const handleSetColorTheme = (next: HeatmapTheme): void => {
+    setColorTheme(next)
+    void window.api.settings.set('heatmapTheme', next).catch((error) => {
+      console.error('Failed to save heatmapTheme setting:', error)
+    })
+  }
+
+  // Generate calendar weeks
+  const weeks = useMemo(
+    () => buildCalendarWeeks(viewMode, todayStr, currentYear),
+    [viewMode, todayStr, currentYear]
+  )
+  const monthLabels = useMemo(() => getMonthLabels(weeks), [weeks])
+  const monthLabelMap = useMemo(() => {
+    const map = new Map<number, string>()
+    monthLabels.forEach((item) => map.set(item.col, item.label))
+    return map
+  }, [monthLabels])
+
+  // Load completions from SQLite for the visible date range
+  const habitId = habit?.id
+  useEffect(() => {
+    if (!habitId || weeks.length === 0) {
+      return
+    }
+
+    const startDate = weeks[0][0].dateStr
+    const lastWeek = weeks[weeks.length - 1]
+    const endDate = lastWeek[lastWeek.length - 1].dateStr
+
+    let isMounted = true
+    window.api.completions
+      .listByHabit(habitId, startDate, endDate)
+      .then((loaded) => {
+        if (isMounted) {
+          setCompletions(loaded)
+        }
+      })
+      .catch((error) => {
+        console.error('Failed to load habit completions:', error)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [habitId, weeks])
 
   // Auto-scroll heatmap to the right on load or view change so today/current month is visible
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -342,35 +270,6 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
       scrollContainerRef.current.scrollLeft = scrollContainerRef.current.scrollWidth
     }
   }, [viewMode])
-
-  // Sync today's completion when habit prop changes
-  useEffect(() => {
-    if (!habit) return
-    setCompletions((prev) => {
-      const current = prev[CURRENT_DATE_STR]
-      const expectedLevel = habit.completedToday ? (current?.level && current.level > 0 ? current.level : 3) : 0
-      if (current?.level === expectedLevel) return prev
-      return {
-        ...prev,
-        [CURRENT_DATE_STR]: {
-          level: expectedLevel as 0 | 1 | 2 | 3 | 4,
-          count: habit.completedToday ? 1 : 0,
-          note: habit.completedToday
-            ? 'Completed today! Streak continued.'
-            : 'Pending for today • Click to complete'
-        }
-      }
-    })
-  }, [habit?.completedToday])
-
-  // Generate calendar weeks
-  const weeks = useMemo(() => buildCalendarWeeks(viewMode), [viewMode])
-  const monthLabels = useMemo(() => getMonthLabels(weeks), [weeks])
-  const monthLabelMap = useMemo(() => {
-    const map = new Map<number, string>()
-    monthLabels.forEach((item) => map.set(item.col, item.label))
-    return map
-  }, [monthLabels])
 
   // Active color palette
   const activeScale = useMemo(() => {
@@ -393,7 +292,6 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
     let totalCompletions = 0
     let totalValidDays = 0
     let maxStreak = 0
-    let currentPeriodStreak = 0
     let tempStreak = 0
 
     // Flatten valid days in chronological order
@@ -421,19 +319,6 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
       }
     })
 
-    // Compute active streak backwards from today
-    let checkDate = new Date(Date.UTC(2026, 10, 16))
-    while (true) {
-      const dStr = formatDateString(checkDate)
-      const entry = completions[dStr]
-      if (entry && entry.level > 0) {
-        currentPeriodStreak++
-        checkDate.setUTCDate(checkDate.getUTCDate() - 1)
-      } else {
-        break
-      }
-    }
-
     const consistencyRate =
       totalValidDays > 0 ? Math.round((totalCompletions / totalValidDays) * 100) : 0
 
@@ -442,11 +327,11 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
       totalValidDays,
       consistencyRate,
       maxStreak: Math.max(maxStreak, habit.bestStreak),
-      currentStreak: currentPeriodStreak > 0 ? currentPeriodStreak : habit.streak
+      currentStreak: habit.streak
     }
   }, [weeks, completions, habit?.bestStreak, habit?.streak])
 
-  // Monthly distribution breakdown for 2026/selected year
+  // Monthly distribution breakdown for selected period
   const monthlyBreakdown = useMemo(() => {
     const months = Array.from({ length: 12 }, (_, i) => ({
       name: MONTH_NAMES[i],
@@ -481,67 +366,84 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
   const selectedEntry = completions[selectedDateStr] || {
     level: 0,
     count: 0,
-    note: selectedDateStr > CURRENT_DATE_STR ? 'Upcoming date' : 'No activity logged'
+    note: selectedDateStr > todayStr ? 'Upcoming date' : 'No activity logged'
   }
-  const isSelectedToday = selectedDateStr === CURRENT_DATE_STR
-  const isSelectedFuture = selectedDateStr > CURRENT_DATE_STR
+  const isSelectedToday = selectedDateStr === todayStr
+  const isSelectedFuture = selectedDateStr > todayStr
 
-  // Cycle activity level on selected day (0 -> 1 -> 2 -> 3 -> 4 -> 0)
-  const handleCycleDayLevel = (dateStr: string) => {
-    setCompletions((prev) => {
-      const current = prev[dateStr] || { level: 0, count: 0 }
-      const nextLevel = (((current.level + 1) % 5) as 0 | 1 | 2 | 3 | 4)
-      const nextCount = nextLevel === 0 ? 0 : nextLevel >= 3 ? 2 : 1
-      let note = 'Session updated'
-      if (nextLevel === 0) note = 'Rest day'
-      else if (nextLevel === 1) note = 'Light session completed'
-      else if (nextLevel === 2) note = 'Target routine completed'
-      else if (nextLevel === 3) note = 'Strong session completed'
-      else if (nextLevel === 4) note = 'Peak milestone session!'
-
-      return {
-        ...prev,
-        [dateStr]: {
-          level: nextLevel,
-          count: nextCount,
-          note
-        }
-      }
-    })
-  }
-
-  // Toggle selected day between completed and uncompleted
-  const handleToggleDayStatus = (dateStr: string) => {
+  // Persist completion change to SQLite and sync local + parent state
+  const persistDayCompletion = async (
+    dateStr: string,
+    level: CompletionLevel,
+    count: number,
+    note: string
+  ): Promise<void> => {
     if (!habit) return
-    setCompletions((prev) => {
-      const current = prev[dateStr] || { level: 0, count: 0 }
-      const isNowDone = current.level === 0
-      const nextLevel = (isNowDone ? 3 : 0) as 0 | 1 | 2 | 3 | 4
-      return {
-        ...prev,
-        [dateStr]: {
-          level: nextLevel,
-          count: isNowDone ? 1 : 0,
-          note: isNowDone ? 'Routine completed!' : 'Rest / Missed'
-        }
-      }
-    })
+    try {
+      const { habit: updatedHabit, completion } = await window.api.completions.upsert(
+        {
+          habitId: habit.id,
+          date: dateStr,
+          level,
+          count,
+          note
+        },
+        todayStr
+      )
 
-    // If today is toggled, also notify parent if available
-    if (dateStr === CURRENT_DATE_STR && onToggleComplete) {
-      onToggleComplete(habit.id, { stopPropagation: () => {} } as React.MouseEvent)
+      setCompletions((prev) => {
+        if (completion.level === 0 && !completion.note) {
+          const next = { ...prev }
+          delete next[dateStr]
+          return next
+        }
+        return {
+          ...prev,
+          [dateStr]: completion
+        }
+      })
+
+      onHabitUpdated?.(updatedHabit)
+    } catch (error) {
+      console.error('Failed to persist completion:', error)
     }
   }
 
+  // Cycle activity level on selected day (0 -> 1 -> 2 -> 3 -> 4 -> 0)
+  const handleCycleDayLevel = (dateStr: string): void => {
+    const current = completions[dateStr] || { level: 0, count: 0 }
+    const nextLevel = ((current.level + 1) % 5) as CompletionLevel
+    const nextCount = nextLevel === 0 ? 0 : nextLevel >= 3 ? 2 : 1
+    let note = ''
+    if (nextLevel === 1) note = 'Light session completed'
+    else if (nextLevel === 2) note = 'Target routine completed'
+    else if (nextLevel === 3) note = 'Strong session completed'
+    else if (nextLevel === 4) note = 'Peak milestone session!'
+
+    void persistDayCompletion(dateStr, nextLevel, nextCount, note)
+  }
+
+  // Toggle selected day between completed and uncompleted
+  const handleToggleDayStatus = (dateStr: string): void => {
+    if (!habit) return
+    const current = completions[dateStr] || { level: 0, count: 0 }
+    const isNowDone = current.level === 0
+    const nextLevel: CompletionLevel = isNowDone ? 3 : 0
+    const nextCount = isNowDone ? 1 : 0
+    const note = isNowDone ? 'Routine completed!' : ''
+
+    void persistDayCompletion(dateStr, nextLevel, nextCount, note)
+  }
+
   // Handle today's status toggle from top bar or hero card
-  const handleToggleToday = (e: React.MouseEvent) => {
+  const handleToggleToday = (e: React.MouseEvent): void => {
     e.stopPropagation()
-    handleToggleDayStatus(CURRENT_DATE_STR)
-    setSelectedDateStr(CURRENT_DATE_STR)
+    handleToggleDayStatus(todayStr)
+    setSelectedDateStr(todayStr)
   }
 
   // Get level tooltip text
-  const getLevelLabel = (level: number) => {
+  const getLevelLabel = (level: number): string => {
     switch (level) {
       case 1:
         return '1 session (Light)'
@@ -710,9 +612,9 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
               <span className="font-bold text-[#121212]">{stats.totalCompletions} completions</span> in{' '}
               {viewMode === 'last12Months'
                 ? 'the last 12 months'
-                : viewMode === '2026'
-                  ? '2026'
-                  : '2025'}{' '}
+                : viewMode === 'currentYear'
+                  ? currentYear
+                  : previousYear}{' '}
               • {stats.consistencyRate}% annual consistency
             </p>
           </div>
@@ -723,7 +625,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
             <div className="flex items-center bg-[#F8F5EC] p-1 rounded-xl border-2 border-[#121212] shadow-[1.5px_1.5px_0px_#121212]">
               <button
                 type="button"
-                onClick={() => setColorTheme('mint')}
+                onClick={() => handleSetColorTheme('mint')}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   colorTheme === 'mint'
                     ? 'bg-[#121212] text-white'
@@ -735,7 +637,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setColorTheme('accent')}
+                onClick={() => handleSetColorTheme('accent')}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer capitalize ${
                   colorTheme === 'accent'
                     ? 'bg-[#121212] text-white'
@@ -762,25 +664,25 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('2026')}
+                onClick={() => setViewMode('currentYear')}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  viewMode === '2026'
+                  viewMode === 'currentYear'
                     ? 'bg-[#121212] text-white'
                     : 'text-[#5C5C66] hover:text-[#121212]'
                 }`}
               >
-                2026
+                {currentYear}
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('2025')}
+                onClick={() => setViewMode('previousYear')}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  viewMode === '2025'
+                  viewMode === 'previousYear'
                     ? 'bg-[#121212] text-white'
                     : 'text-[#5C5C66] hover:text-[#121212]'
                 }`}
               >
-                2025
+                {previousYear}
               </button>
             </div>
           </div>
@@ -1037,7 +939,9 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
               <div className="w-7 h-7 rounded-lg border-2 border-[#121212] bg-[#FFD15C] flex items-center justify-center shadow-[1.5px_1.5px_0px_#121212]">
                 <TrendingUp className="w-4 h-4 text-[#121212]" />
               </div>
-              <h3 className="font-bold text-sm text-[#121212]">Monthly Breakdown (2026)</h3>
+              <h3 className="font-bold text-sm text-[#121212]">
+                Monthly Breakdown ({viewMode === 'previousYear' ? previousYear : currentYear})
+              </h3>
             </div>
             <div className="text-xs font-bold text-[#5C5C66] flex items-center gap-1 bg-[#F8F5EC] px-2.5 py-1 rounded-lg border border-[#121212]/20">
               <Award className="w-3.5 h-3.5 text-[#FFD15C]" />

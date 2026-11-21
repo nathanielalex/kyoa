@@ -1,15 +1,27 @@
 import React, { useState } from 'react'
-import { DayOfWeek, Habit, HabitCategory, HabitFrequency } from '../types/habit'
+import {
+  CreateHabitInput,
+  DayOfWeek,
+  Habit,
+  HabitFrequency,
+  StoredHabitCategory
+} from '../types/habit'
 import { DAYS_OF_WEEK, formatSchedule } from '../utils/schedule'
 import { CrossIcon, HabitIcon, Sparkles, AlertCircle, ArrowRight } from './Icons'
 
 interface AddHabitModalProps {
   isOpen: boolean
   onClose: () => void
-  onAddHabit: (newHabit: Habit) => void
+  onAddHabit: (newHabit: CreateHabitInput) => void
 }
 
-const CATEGORIES: HabitCategory[] = ['Fitness', 'Coding', 'Mindfulness', 'Productivity', 'Daily']
+const CATEGORIES: StoredHabitCategory[] = [
+  'Fitness',
+  'Coding',
+  'Mindfulness',
+  'Productivity',
+  'Daily'
+]
 
 const COLOR_OPTIONS: Array<{ key: Habit['color']; label: string; bg: string }> = [
   { key: 'sky', label: 'Sky Blue', bg: 'bg-[#8DB5F5]' },
@@ -43,7 +55,7 @@ const TIME_OF_DAY_OPTIONS = ['Anytime', 'Morning', 'Afternoon', 'Evening']
 
 export const AddHabitModal: React.FC<AddHabitModalProps> = ({ isOpen, onClose, onAddHabit }) => {
   const [title, setTitle] = useState('')
-  const [category, setCategory] = useState<HabitCategory>('Fitness')
+  const [category, setCategory] = useState<StoredHabitCategory>('Fitness')
   const [frequencyMode, setFrequencyMode] = useState<FrequencyMode>('daily')
   const [weeklyTarget, setWeeklyTarget] = useState<number>(3)
   const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>(['Mon', 'Wed', 'Fri'])
@@ -85,22 +97,16 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({ isOpen, onClose, o
       return
     }
 
-    const newHabit: Habit = {
-      id: `habit-${Date.now()}`,
+    const newHabitInput: CreateHabitInput = {
       title: title.trim(),
       category,
-      schedule: schedulePreview,
       frequency,
-      streak: 0,
-      bestStreak: 0,
-      completedToday: false,
       color: selectedColor,
       iconName: selectedIcon,
-      last7Days: [false, false, false, false, false, false, false],
-      description: description.trim()
+      description: description.trim() || undefined
     }
 
-    onAddHabit(newHabit)
+    onAddHabit(newHabitInput)
     // Reset form
     setTitle('')
     setFrequencyMode('daily')

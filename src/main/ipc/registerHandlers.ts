@@ -3,14 +3,18 @@ import { IPC_CHANNELS } from '../../shared/ipc'
 import {
   CreateHabitInput,
   ListHabitsOptions,
+  LoginInput,
+  RegisterInput,
   UpdateHabitInput,
   UpsertCompletionInput
 } from '../../shared/types'
+import { getSessionState, loginUser, logoutUser, registerUser } from '../auth/authService'
 import {
   listCompletionsByHabit,
   toggleTodayCompletion,
   upsertCompletion
 } from '../db/completionRepository'
+import { isUserDatabaseOpen } from '../db/connection'
 import {
   createHabit,
   deleteHabit,
@@ -29,9 +33,33 @@ function assertValidDate(date: string, label: string): void {
   }
 }
 
+function assertAuthenticated(): void {
+  if (!isUserDatabaseOpen()) {
+    throw new Error('Authentication required. Please log in first.')
+  }
+}
+
 export function registerIpcHandlers(): void {
+  // Authentication
+  ipcMain.handle(IPC_CHANNELS.AUTH_GET_SESSION, () => {
+    return getSessionState()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.AUTH_REGISTER, (_event, input: RegisterInput) => {
+    return registerUser(input)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.AUTH_LOGIN, (_event, input: LoginInput) => {
+    return loginUser(input)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.AUTH_LOGOUT, () => {
+    logoutUser()
+  })
+
   // Habits
   ipcMain.handle(IPC_CHANNELS.HABITS_LIST, (_event, options?: ListHabitsOptions) => {
+    assertAuthenticated()
     if (options?.todayDate) {
       assertValidDate(options.todayDate, 'todayDate')
     }
@@ -39,6 +67,7 @@ export function registerIpcHandlers(): void {
   })
 
   ipcMain.handle(IPC_CHANNELS.HABITS_GET_BY_ID, (_event, id: string, todayDate?: string) => {
+    assertAuthenticated()
     if (!id || typeof id !== 'string') {
       throw new Error('Habit id is required')
     }
@@ -51,6 +80,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(
     IPC_CHANNELS.HABITS_CREATE,
     (_event, input: CreateHabitInput, todayDate?: string) => {
+      assertAuthenticated()
       if (!input?.title?.trim()) {
         throw new Error('Habit title is required')
       }
@@ -64,6 +94,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(
     IPC_CHANNELS.HABITS_UPDATE,
     (_event, id: string, input: UpdateHabitInput, todayDate?: string) => {
+      assertAuthenticated()
       if (!id || typeof id !== 'string') {
         throw new Error('Habit id is required')
       }
@@ -80,6 +111,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(
     IPC_CHANNELS.HABITS_SET_ARCHIVED,
     (_event, id: string, archived: boolean, todayDate?: string) => {
+      assertAuthenticated()
       if (!id || typeof id !== 'string') {
         throw new Error('Habit id is required')
       }
@@ -91,6 +123,7 @@ export function registerIpcHandlers(): void {
   )
 
   ipcMain.handle(IPC_CHANNELS.HABITS_DELETE, (_event, id: string) => {
+    assertAuthenticated()
     if (!id || typeof id !== 'string') {
       throw new Error('Habit id is required')
     }
@@ -101,6 +134,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(
     IPC_CHANNELS.COMPLETIONS_LIST_BY_HABIT,
     (_event, habitId: string, startDate: string, endDate: string) => {
+      assertAuthenticated()
       if (!habitId || typeof habitId !== 'string') {
         throw new Error('Habit id is required')
       }
@@ -113,6 +147,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(
     IPC_CHANNELS.COMPLETIONS_UPSERT,
     (_event, input: UpsertCompletionInput, todayDate?: string) => {
+      assertAuthenticated()
       if (!input?.habitId) {
         throw new Error('Habit id is required')
       }
@@ -130,6 +165,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(
     IPC_CHANNELS.COMPLETIONS_TOGGLE_TODAY,
     (_event, habitId: string, todayDate?: string) => {
+      assertAuthenticated()
       if (!habitId || typeof habitId !== 'string') {
         throw new Error('Habit id is required')
       }
@@ -142,6 +178,7 @@ export function registerIpcHandlers(): void {
 
   // Settings
   ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, (_event, key: string) => {
+    assertAuthenticated()
     if (!key || typeof key !== 'string') {
       throw new Error('Setting key is required')
     }
@@ -149,6 +186,7 @@ export function registerIpcHandlers(): void {
   })
 
   ipcMain.handle(IPC_CHANNELS.SETTINGS_SET, (_event, key: string, value: unknown) => {
+    assertAuthenticated()
     if (!key || typeof key !== 'string') {
       throw new Error('Setting key is required')
     }
@@ -156,6 +194,7 @@ export function registerIpcHandlers(): void {
   })
 
   ipcMain.handle(IPC_CHANNELS.SETTINGS_GET_ALL, () => {
+    assertAuthenticated()
     return getAllSettings()
   })
 }

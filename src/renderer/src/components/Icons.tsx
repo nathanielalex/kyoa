@@ -28,6 +28,14 @@ import {
   ThumbsUp,
   AlertCircle,
   Flower2,
+  Lock,
+  LogOut,
+  Eye,
+  EyeOff,
+  UserPlus,
+  LogIn,
+  ShieldCheck,
+  Database,
   LucideProps
 } from 'lucide-react'
 
@@ -77,7 +85,15 @@ export {
   Heart,
   ThumbsUp,
   AlertCircle,
-  Flower2
+  Flower2,
+  Lock,
+  LogOut,
+  Eye,
+  EyeOff,
+  UserPlus,
+  LogIn,
+  ShieldCheck,
+  Database
 }
 
 // Map habit icon keys to Lucide icon components
