@@ -1,23 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AuthUser } from '../types/habit'
-import { PlusIcon, SearchIcon, BellIcon, Smile, User, LogOut, Database } from './Icons'
+import { PlusIcon, BellIcon, Smile, User, LogOut, Database } from './Icons'
 
 interface NavbarProps {
   user: AuthUser
-  searchQuery: string
-  onSearchChange: (query: string) => void
   onOpenAddModal: () => void
   onLogout: () => void
 }
 
-export const Navbar: React.FC<NavbarProps> = ({
-  user,
-  searchQuery,
-  onSearchChange,
-  onOpenAddModal,
-  onLogout
-}) => {
+export const Navbar: React.FC<NavbarProps> = ({ user, onOpenAddModal, onLogout }) => {
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
   const desktopMenuRef = useRef<HTMLDivElement>(null)
   const mobileMenuRef = useRef<HTMLDivElement>(null)
@@ -77,9 +69,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   )
 
   return (
-    <header className="w-full flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 pt-2">
+    <header className="w-full flex items-center justify-between gap-4 pb-6 pt-2">
       {/* User Greeting */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between w-full md:w-auto">
         <Link to="/" className="group cursor-pointer block select-none" title="Go to Habits Overview">
           <span className="text-xs font-semibold tracking-wider text-[#5C5C66] uppercase group-hover:text-[#121212] transition-colors">
             Welcome Back
@@ -115,31 +107,8 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Middle & Right: Search Bar & Actions */}
-      <div className="flex items-center gap-3 w-full md:w-auto flex-1 max-w-xl md:justify-end">
-        {/* Search input matching reference with Lilac box on left */}
-        <div className="flex-1 max-w-md relative flex items-center bg-white border-2 border-[#121212] rounded-xl shadow-[3px_3px_0px_#121212] focus-within:shadow-[4px_4px_0px_#121212] transition-all overflow-hidden">
-          <div className="w-10 self-stretch flex items-center justify-center bg-[#C7B8F5] border-r-2 border-[#121212] text-[#121212] shrink-0">
-            <SearchIcon className="w-4 h-4" />
-          </div>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search habits (e.g. gym, leetcode, run)..."
-            className="w-full px-3 py-2 text-sm bg-transparent text-[#121212] placeholder-[#8F8F99] font-medium outline-none"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => onSearchChange('')}
-              className="mr-2 text-xs font-bold px-1.5 py-0.5 bg-[#F2EDE0] border border-[#121212] rounded text-[#5C5C66] hover:text-[#121212]"
-            >
-              ESC
-            </button>
-          )}
-        </div>
-
+      {/* Right: Actions */}
+      <div className="hidden md:flex items-center gap-3">
         {/* Desktop "+ Add Habit" Button */}
         <button
           type="button"

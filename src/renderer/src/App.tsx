@@ -15,7 +15,6 @@ export default function App(): React.JSX.Element {
 
   const [habits, setHabits] = useState<Habit[]>([])
   const [isLoading, setIsLoading] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
@@ -94,7 +93,6 @@ export default function App(): React.JSX.Element {
   const handleAuthSuccess = useCallback(
     (result: AuthResult): void => {
       window.location.hash = '#/'
-      setSearchQuery('')
       setIsAddModalOpen(false)
       setHasUsers(true)
       setHasLegacyData(false)
@@ -115,7 +113,6 @@ export default function App(): React.JSX.Element {
       window.location.hash = '#/'
       setCurrentUser(null)
       setHabits([])
-      setSearchQuery('')
       setIsAddModalOpen(false)
       setHasUsers(true)
       setHasLegacyData(false)
@@ -199,8 +196,6 @@ export default function App(): React.JSX.Element {
           {/* Header Navigation */}
           <Navbar
             user={currentUser}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
             onOpenAddModal={() => setIsAddModalOpen(true)}
             onLogout={() => void handleLogout()}
           />
@@ -217,8 +212,6 @@ export default function App(): React.JSX.Element {
                 element={
                   <HomePage
                     habits={habits}
-                    searchQuery={searchQuery}
-                    onClearSearch={() => setSearchQuery('')}
                     onToggleComplete={(id, e) => void handleToggleComplete(id, e)}
                     onOpenAddModal={() => setIsAddModalOpen(true)}
                   />

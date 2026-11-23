@@ -4,26 +4,19 @@ import { Habit, FilterTab } from '../types/habit'
 import { HeroStats } from '../components/HeroStats'
 import { HabitCard } from '../components/HabitCard'
 import { EmptyState } from '../components/EmptyState'
-import { PlusIcon } from '../components/Icons'
+import { PlusIcon, SearchIcon } from '../components/Icons'
 
 const FILTER_TABS: FilterTab[] = ['All', 'Fitness', 'Coding', 'Mindfulness', 'Productivity']
 
 export interface HomePageProps {
   habits: Habit[]
-  searchQuery: string
-  onClearSearch: () => void
   onToggleComplete: (id: string, e: React.MouseEvent) => void
   onOpenAddModal: () => void
 }
 
-export const HomePage: React.FC<HomePageProps> = ({
-  habits,
-  searchQuery,
-  onClearSearch,
-  onToggleComplete,
-  onOpenAddModal
-}) => {
+export const HomePage: React.FC<HomePageProps> = ({ habits, onToggleComplete, onOpenAddModal }) => {
   const navigate = useNavigate()
+  const [searchQuery, setSearchQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState<FilterTab>('All')
 
   // Filtered habits according to search and active tab
@@ -55,7 +48,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   }
 
   const handleResetFilters = (): void => {
-    onClearSearch()
+    setSearchQuery('')
     setActiveCategory('All')
   }
 
@@ -100,6 +93,34 @@ export const HomePage: React.FC<HomePageProps> = ({
               )
             })}
           </div>
+        </div>
+
+        {/* Search Bar */}
+        <div className="mt-4 w-full relative flex items-center bg-white border-2 border-[#121212] rounded-xl shadow-[3px_3px_0px_#121212] focus-within:shadow-[4px_4px_0px_#121212] transition-all overflow-hidden">
+          <div className="w-10 self-stretch flex items-center justify-center bg-[#C7B8F5] border-r-2 border-[#121212] text-[#121212] shrink-0">
+            <SearchIcon className="w-4 h-4" />
+          </div>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && searchQuery) {
+                setSearchQuery('')
+              }
+            }}
+            placeholder="Search habits (e.g. gym, leetcode, run)..."
+            className="w-full px-3 py-2 text-sm bg-transparent text-[#121212] placeholder-[#8F8F99] font-medium outline-none"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="mr-2 text-xs font-bold px-1.5 py-0.5 bg-[#F2EDE0] border border-[#121212] rounded text-[#5C5C66] hover:text-[#121212] cursor-pointer"
+            >
+              ESC
+            </button>
+          )}
         </div>
 
         {/* Habit Cards Grid / List */}
