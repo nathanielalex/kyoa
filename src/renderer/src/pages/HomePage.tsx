@@ -12,9 +12,15 @@ export interface HomePageProps {
   habits: Habit[]
   onToggleComplete: (id: string, e: React.MouseEvent) => void
   onOpenAddModal: () => void
+  onDeleteHabitRequest: (habit: Habit) => void
 }
 
-export const HomePage: React.FC<HomePageProps> = ({ habits, onToggleComplete, onOpenAddModal }) => {
+export const HomePage: React.FC<HomePageProps> = ({
+  habits,
+  onToggleComplete,
+  onOpenAddModal,
+  onDeleteHabitRequest
+}) => {
   const navigate = useNavigate()
   const [searchQuery, setSearchQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState<FilterTab>('All')
@@ -132,6 +138,7 @@ export const HomePage: React.FC<HomePageProps> = ({ habits, onToggleComplete, on
                 habit={habit}
                 onSelect={handleSelectHabit}
                 onToggleComplete={onToggleComplete}
+                onDeleteRequest={onDeleteHabitRequest}
               />
             ))}
           </div>

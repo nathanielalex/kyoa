@@ -36,6 +36,7 @@ import {
   LogIn,
   ShieldCheck,
   Database,
+  Trash2,
   LucideProps
 } from 'lucide-react'
 
@@ -55,6 +56,7 @@ export const CodeIcon = Code2
 export const RunIcon = Footprints
 export const SparkleIcon = Sparkles
 export const CrossIcon = X
+export const TrashIcon = Trash2
 
 // Direct Lucide exports
 export {
@@ -93,7 +95,8 @@ export {
   UserPlus,
   LogIn,
   ShieldCheck,
-  Database
+  Database,
+  Trash2
 }
 
 // Map habit icon keys to Lucide icon components

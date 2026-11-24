@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Habit } from '../types/habit'
 import { getWeeklyTarget } from '../utils/schedule'
 import {
@@ -6,13 +6,15 @@ import {
   CheckIcon,
   ChevronRightIcon,
   MoreDotsIcon,
-  HabitIcon
+  HabitIcon,
+  TrashIcon
 } from './Icons'
 
 interface HabitCardProps {
   habit: Habit
   onSelect: (habit: Habit) => void
   onToggleComplete: (id: string, e: React.MouseEvent) => void
+  onDeleteRequest: (habit: Habit) => void
 }
 
 const COLOR_MAP: Record<Habit['color'], { bg: string; border: string; badge: string }> = {
@@ -50,7 +52,38 @@ const COLOR_MAP: Record<Habit['color'], { bg: string; border: string; badge: str
 
 const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
-export const HabitCard: React.FC<HabitCardProps> = ({ habit, onSelect, onToggleComplete }) => {
+export const HabitCard: React.FC<HabitCardProps> = ({
+  habit,
+  onSelect,
+  onToggleComplete,
+  onDeleteRequest
+}) => {
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!isMenuOpen) return
+
+    const handleClickOutside = (e: MouseEvent): void => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setIsMenuOpen(false)
+      }
+    }
+
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        setIsMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isMenuOpen])
+
   const colorTheme = COLOR_MAP[habit.color] || COLOR_MAP.yellow
   const weeklyTarget = getWeeklyTarget(habit)
   const weeklyDone = habit.last7Days.filter(Boolean).length
@@ -62,12 +95,14 @@ export const HabitCard: React.FC<HabitCardProps> = ({ habit, onSelect, onToggleC
       tabIndex={0}
       onClick={() => onSelect(habit)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault()
           onSelect(habit)
         }
       }}
-      className="group relative bg-white border-2 border-[#121212] rounded-2xl p-4 sm:p-5 shadow-[3px_3px_0px_#121212] hover:shadow-[5px_5px_0px_#121212] hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0px_#121212] transition-all cursor-pointer select-none"
+      className={`group relative bg-white border-2 border-[#121212] rounded-2xl p-4 sm:p-5 shadow-[3px_3px_0px_#121212] hover:shadow-[5px_5px_0px_#121212] hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0px_#121212] transition-all cursor-pointer select-none ${
+        isMenuOpen ? 'z-20' : ''
+      }`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         {/* Left: Icon & Core Info */}
@@ -158,16 +193,47 @@ export const HabitCard: React.FC<HabitCardProps> = ({ habit, onSelect, onToggleC
 
           {/* More options & navigate arrow */}
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              title="More options"
-              onClick={(e) => {
-                e.stopPropagation()
-              }}
-              className="w-8 h-8 rounded-lg border border-[#121212]/40 bg-white flex items-center justify-center text-[#5C5C66] hover:text-[#121212] hover:bg-[#F8F5EC]"
-            >
-              <MoreDotsIcon className="w-4 h-4" />
-            </button>
+            <div ref={menuRef} className="relative" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                title="More options"
+                aria-label="More options"
+                aria-haspopup="menu"
+                aria-expanded={isMenuOpen}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setIsMenuOpen((prev) => !prev)
+                }}
+                className={`w-8 h-8 rounded-lg border border-[#121212]/40 flex items-center justify-center transition-colors cursor-pointer ${
+                  isMenuOpen
+                    ? 'bg-[#121212] text-white border-[#121212]'
+                    : 'bg-white text-[#5C5C66] hover:text-[#121212] hover:bg-[#F8F5EC]'
+                }`}
+              >
+                <MoreDotsIcon className="w-4 h-4" />
+              </button>
+
+              {isMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-2 w-44 bg-white border-2 border-[#121212] rounded-xl shadow-[3px_3px_0px_#121212] p-1 z-30"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setIsMenuOpen(false)
+                      onDeleteRequest(habit)
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-[#121212] hover:bg-[#F36B4F] hover:text-white transition-colors cursor-pointer text-left"
+                  >
+                    <TrashIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span>Delete Habit</span>
+                  </button>
+                </div>
+              )}
+            </div>
 
             <div className="w-8 h-8 rounded-lg border-2 border-[#121212] bg-[#F8F5EC] group-hover:bg-[#C7B8F5] flex items-center justify-center text-[#121212] transition-colors shadow-[1.5px_1.5px_0px_#121212]">
               <ChevronRightIcon className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />

@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthResult, AuthUser, CreateHabitInput, Habit } from './types/habit'
 import { getLocalDateString } from './utils/schedule'
 import { Navbar } from './components/Navbar'
 import { AddHabitModal } from './components/AddHabitModal'
+import { DeleteHabitModal } from './components/DeleteHabitModal'
 import { SparkleIcon } from './components/Icons'
 import { HomePage, HabitDetailPage, LoginPage } from './pages'
 
@@ -16,6 +17,10 @@ export default function App(): React.JSX.Element {
   const [habits, setHabits] = useState<Habit[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [habitToDelete, setHabitToDelete] = useState<Habit | null>(null)
+  const [isDeletingHabit, setIsDeletingHabit] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const onAfterDeleteRef = useRef<(() => void) | undefined>(undefined)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   const showToast = useCallback((msg: string): void => {
@@ -94,6 +99,9 @@ export default function App(): React.JSX.Element {
     (result: AuthResult): void => {
       window.location.hash = '#/'
       setIsAddModalOpen(false)
+      setHabitToDelete(null)
+      setDeleteError(null)
+      onAfterDeleteRef.current = undefined
       setHasUsers(true)
       setHasLegacyData(false)
       setCurrentUser(result.user)
@@ -114,6 +122,9 @@ export default function App(): React.JSX.Element {
       setCurrentUser(null)
       setHabits([])
       setIsAddModalOpen(false)
+      setHabitToDelete(null)
+      setDeleteError(null)
+      onAfterDeleteRef.current = undefined
       setHasUsers(true)
       setHasLegacyData(false)
       showToast('Signed out successfully.')
@@ -160,6 +171,44 @@ export default function App(): React.JSX.Element {
       showToast('Failed to create habit.')
     }
   }
+
+  // Open delete confirmation modal
+  const handleRequestDeleteHabit = useCallback((habit: Habit, onDeleted?: () => void): void => {
+    setDeleteError(null)
+    onAfterDeleteRef.current = onDeleted
+    setHabitToDelete(habit)
+  }, [])
+
+  // Close delete confirmation modal
+  const handleCloseDeleteModal = useCallback((): void => {
+    if (isDeletingHabit) return
+    setHabitToDelete(null)
+    setDeleteError(null)
+    onAfterDeleteRef.current = undefined
+  }, [isDeletingHabit])
+
+  // Permanently delete habit via IPC
+  const handleConfirmDeleteHabit = useCallback(
+    async (habit: Habit): Promise<void> => {
+      setIsDeletingHabit(true)
+      setDeleteError(null)
+      try {
+        await window.api.habits.delete(habit.id)
+        const onAfterDelete = onAfterDeleteRef.current
+        onAfterDeleteRef.current = undefined
+        setHabitToDelete(null)
+        setHabits((prev) => prev.filter((h) => h.id !== habit.id))
+        onAfterDelete?.()
+        showToast(`Deleted "${habit.title}".`)
+      } catch (error) {
+        console.error('Failed to delete habit:', error)
+        setDeleteError('Could not delete this habit. Please try again.')
+      } finally {
+        setIsDeletingHabit(false)
+      }
+    },
+    [showToast]
+  )
 
   if (!authInitialized) {
     return (
@@ -214,6 +263,7 @@ export default function App(): React.JSX.Element {
                     habits={habits}
                     onToggleComplete={(id, e) => void handleToggleComplete(id, e)}
                     onOpenAddModal={() => setIsAddModalOpen(true)}
+                    onDeleteHabitRequest={(habit) => handleRequestDeleteHabit(habit)}
                   />
                 }
               />
@@ -223,6 +273,7 @@ export default function App(): React.JSX.Element {
                   <HabitDetailPage
                     habits={habits}
                     onHabitUpdated={handleHabitUpdated}
+                    onDeleteHabitRequest={handleRequestDeleteHabit}
                   />
                 }
               />
@@ -250,6 +301,15 @@ export default function App(): React.JSX.Element {
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
           onAddHabit={(input) => void handleAddHabit(input)}
+        />
+
+        {/* Delete Habit Confirmation Modal */}
+        <DeleteHabitModal
+          habit={habitToDelete}
+          isDeleting={isDeletingHabit}
+          error={deleteError}
+          onClose={handleCloseDeleteModal}
+          onConfirm={(habit) => void handleConfirmDeleteHabit(habit)}
         />
 
         {/* Tactile Feedback Toast */}

@@ -9,13 +9,15 @@ import {
   HabitIcon,
   Flower2,
   CalendarIcon,
-  ChevronRightIcon
+  ChevronRightIcon,
+  TrashIcon
 } from '../components/Icons'
 import { Award, TrendingUp, Info, RotateCcw, Calendar as CalendarLucide, Zap } from 'lucide-react'
 
 export interface HabitDetailPageProps {
   habits: Habit[]
   onHabitUpdated?: (habit: Habit) => void
+  onDeleteHabitRequest?: (habit: Habit, onDeleted?: () => void) => void
 }
 
 export type HeatmapViewMode = 'last12Months' | 'currentYear' | 'previousYear'
@@ -178,7 +180,8 @@ function getMonthLabels(weeks: DayData[][]): Array<{ col: number; label: string 
 
 export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
   habits,
-  onHabitUpdated
+  onHabitUpdated,
+  onDeleteHabitRequest
 }) => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -493,7 +496,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
           <span>Back to Habits</span>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {/* Today Check-in Fast Button */}
           <button
             type="button"
@@ -509,6 +512,18 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
             </div>
             <span>{habit.completedToday ? 'Today Done' : 'Check-in Today'}</span>
           </button>
+
+          {onDeleteHabitRequest && (
+            <button
+              type="button"
+              onClick={() => onDeleteHabitRequest(habit, () => navigate('/', { replace: true }))}
+              aria-label="Delete habit"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] bg-white text-[#121212] text-xs font-bold shadow-[2px_2px_0px_#121212] hover:bg-[#F36B4F] hover:text-white active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
+            >
+              <TrashIcon className="w-3.5 h-3.5" />
+              <span>Delete</span>
+            </button>
+          )}
 
           <div className="flex items-center gap-2 text-xs font-bold text-[#5C5C66] bg-white px-2.5 py-1.5 rounded-xl border-2 border-[#121212] shadow-[2px_2px_0px_#121212]">
             <span className="w-2 h-2 rounded-full bg-[#65C18C] border border-[#121212]" />
