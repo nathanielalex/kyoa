@@ -21,7 +21,6 @@ export interface HabitDetailPageProps {
 }
 
 export type HeatmapViewMode = 'last12Months' | 'currentYear' | 'previousYear'
-export type HeatmapTheme = 'mint' | 'accent'
 
 export interface DayData {
   date: Date
@@ -32,7 +31,7 @@ export interface DayData {
   isFuture: boolean
 }
 
-// 5-level color scales matching design specs
+// 5-level GitHub Mint color scale matching design specs
 const MINT_SCALE: [string, string, string, string, string] = [
   '#EFE8DC', // Level 0 (Empty light cream)
   '#C6E7D1', // Level 1 (Soft mint)
@@ -40,15 +39,6 @@ const MINT_SCALE: [string, string, string, string, string] = [
   '#50B47A', // Level 3 (Vibrant green)
   '#2A7E4F' // Level 4 (Deep solid forest green)
 ]
-
-const ACCENT_SCALES: Record<Habit['color'], [string, string, string, string, string]> = {
-  sky: ['#EFE8DC', '#C5DBFB', '#8DB5F5', '#578EE5', '#245CB3'],
-  coral: ['#EFE8DC', '#FDC7BB', '#F7917C', '#F36B4F', '#C53F24'],
-  lilac: ['#EFE8DC', '#E4DCFB', '#C7B8F5', '#A38BF0', '#6B49C8'],
-  yellow: ['#EFE8DC', '#FFEAA8', '#FFD15C', '#F5B827', '#B8820B'],
-  mint: ['#EFE8DC', '#C6E7D1', '#8CD5A6', '#50B47A', '#2A7E4F'],
-  peach: ['#EFE8DC', '#FDE0D3', '#FDBA9B', '#F88C64', '#C94E21']
-}
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_FULL_NAMES = [
@@ -192,7 +182,6 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
   const previousYear = currentYear - 1
 
   const [viewMode, setViewMode] = useState<HeatmapViewMode>('currentYear')
-  const [colorTheme, setColorTheme] = useState<HeatmapTheme>('mint')
   const [selectedDateStr, setSelectedDateStr] = useState<string>(todayStr)
   const [hoveredDay, setHoveredDay] = useState<{
     day: DayData
@@ -202,29 +191,6 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
   } | null>(null)
 
   const [completions, setCompletions] = useState<Record<string, DayCompletion>>({})
-
-  // Load persisted heatmap theme preference
-  useEffect(() => {
-    let isMounted = true
-    window.api.settings
-      .get<HeatmapTheme>('heatmapTheme')
-      .then((saved) => {
-        if (isMounted && (saved === 'mint' || saved === 'accent')) {
-          setColorTheme(saved)
-        }
-      })
-      .catch((error) => console.error('Failed to load heatmapTheme setting:', error))
-    return () => {
-      isMounted = false
-    }
-  }, [])
-
-  const handleSetColorTheme = (next: HeatmapTheme): void => {
-    setColorTheme(next)
-    void window.api.settings.set('heatmapTheme', next).catch((error) => {
-      console.error('Failed to save heatmapTheme setting:', error)
-    })
-  }
 
   // Generate calendar weeks
   const weeks = useMemo(
@@ -273,12 +239,6 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
       scrollContainerRef.current.scrollLeft = scrollContainerRef.current.scrollWidth
     }
   }, [viewMode])
-
-  // Active color palette
-  const activeScale = useMemo(() => {
-    if (!habit) return MINT_SCALE
-    return colorTheme === 'mint' ? MINT_SCALE : ACCENT_SCALES[habit.color] || MINT_SCALE
-  }, [colorTheme, habit?.color])
 
   // Aggregate stats across the visible period
   const stats = useMemo(() => {
@@ -634,72 +594,41 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
             </p>
           </div>
 
-          {/* View Mode & Theme Switchers */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Color Palette Toggle: GitHub Mint vs Habit Accent */}
-            <div className="flex items-center bg-[#F8F5EC] p-1 rounded-xl border-2 border-[#121212] shadow-[1.5px_1.5px_0px_#121212]">
-              <button
-                type="button"
-                onClick={() => handleSetColorTheme('mint')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  colorTheme === 'mint'
-                    ? 'bg-[#121212] text-white'
-                    : 'text-[#5C5C66] hover:text-[#121212]'
-                }`}
-                title="Classic GitHub Mint Green"
-              >
-                Mint
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetColorTheme('accent')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer capitalize ${
-                  colorTheme === 'accent'
-                    ? 'bg-[#121212] text-white'
-                    : 'text-[#5C5C66] hover:text-[#121212]'
-                }`}
-                title={`Habit Accent Color (${habit.color})`}
-              >
-                {habit.color}
-              </button>
-            </div>
-
-            {/* Year / Period Selector */}
-            <div className="flex items-center bg-[#F8F5EC] p-1 rounded-xl border-2 border-[#121212] shadow-[1.5px_1.5px_0px_#121212]">
-              <button
-                type="button"
-                onClick={() => setViewMode('last12Months')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  viewMode === 'last12Months'
-                    ? 'bg-[#121212] text-white'
-                    : 'text-[#5C5C66] hover:text-[#121212]'
-                }`}
-              >
-                Last 12 Mo
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('currentYear')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  viewMode === 'currentYear'
-                    ? 'bg-[#121212] text-white'
-                    : 'text-[#5C5C66] hover:text-[#121212]'
-                }`}
-              >
-                {currentYear}
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('previousYear')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  viewMode === 'previousYear'
-                    ? 'bg-[#121212] text-white'
-                    : 'text-[#5C5C66] hover:text-[#121212]'
-                }`}
-              >
-                {previousYear}
-              </button>
-            </div>
+          {/* Year / Period Selector */}
+          <div className="flex items-center bg-[#F8F5EC] p-1 rounded-xl border-2 border-[#121212] shadow-[1.5px_1.5px_0px_#121212] self-start md:self-auto">
+            <button
+              type="button"
+              onClick={() => setViewMode('last12Months')}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                viewMode === 'last12Months'
+                  ? 'bg-[#121212] text-white'
+                  : 'text-[#5C5C66] hover:text-[#121212]'
+              }`}
+            >
+              Last 12 Mo
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('currentYear')}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                viewMode === 'currentYear'
+                  ? 'bg-[#121212] text-white'
+                  : 'text-[#5C5C66] hover:text-[#121212]'
+              }`}
+            >
+              {currentYear}
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('previousYear')}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                viewMode === 'previousYear'
+                  ? 'bg-[#121212] text-white'
+                  : 'text-[#5C5C66] hover:text-[#121212]'
+              }`}
+            >
+              {previousYear}
+            </button>
           </div>
         </div>
 
@@ -760,7 +689,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
 
                         const entry = completions[day.dateStr] || { level: 0, count: 0 }
                         const isSelected = day.dateStr === selectedDateStr
-                        const cellColor = day.isFuture ? '#F8F5EC' : activeScale[entry.level]
+                        const cellColor = day.isFuture ? '#F8F5EC' : MINT_SCALE[entry.level]
 
                         return (
                           <button
@@ -819,7 +748,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
                   style={{
                     backgroundColor: hoveredDay.day.isFuture
                       ? '#EFE8DC'
-                      : activeScale[hoveredDay.entry.level]
+                      : MINT_SCALE[hoveredDay.entry.level]
                   }}
                 />
                 <span className="text-[#FFD15C]">
@@ -856,7 +785,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
           <div className="flex items-center gap-2 self-end sm:self-auto">
             <span className="text-xs font-bold text-[#5C5C66]">Less</span>
             <div className="flex items-center gap-1">
-              {activeScale.map((color, idx) => (
+              {MINT_SCALE.map((color, idx) => (
                 <div
                   key={idx}
                   title={`Level ${idx}: ${getLevelLabel(idx)}`}
@@ -896,7 +825,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
               <div className="flex items-center gap-2 mt-2">
                 <span
                   className="w-3 h-3 rounded-sm border border-[#121212]"
-                  style={{ backgroundColor: activeScale[selectedEntry.level] }}
+                  style={{ backgroundColor: MINT_SCALE[selectedEntry.level] }}
                 />
                 <span className="text-xs font-bold text-[#121212]">
                   {getLevelLabel(selectedEntry.level)}
