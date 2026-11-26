@@ -12,7 +12,6 @@ export default function App(): React.JSX.Element {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
   const [authInitialized, setAuthInitialized] = useState(false)
   const [hasUsers, setHasUsers] = useState(false)
-  const [hasLegacyData, setHasLegacyData] = useState(false)
 
   const [habits, setHabits] = useState<Habit[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -40,7 +39,6 @@ export default function App(): React.JSX.Element {
         if (isMounted) {
           setCurrentUser(session.user)
           setHasUsers(session.hasUsers)
-          setHasLegacyData(session.hasLegacyData)
         }
       } catch (error) {
         console.error('Failed to restore session:', error)
@@ -103,14 +101,8 @@ export default function App(): React.JSX.Element {
       setDeleteError(null)
       onAfterDeleteRef.current = undefined
       setHasUsers(true)
-      setHasLegacyData(false)
       setCurrentUser(result.user)
-
-      if (result.migratedLegacyData) {
-        showToast(`Welcome, ${result.user.displayName}! Existing habits migrated.`)
-      } else {
-        showToast(`Welcome, ${result.user.displayName}!`)
-      }
+      showToast(`Welcome, ${result.user.displayName}!`)
     },
     [showToast]
   )
@@ -126,7 +118,6 @@ export default function App(): React.JSX.Element {
       setDeleteError(null)
       onAfterDeleteRef.current = undefined
       setHasUsers(true)
-      setHasLegacyData(false)
       showToast('Signed out successfully.')
     } catch (error) {
       console.error('Failed to sign out:', error)
@@ -221,11 +212,7 @@ export default function App(): React.JSX.Element {
   if (!currentUser) {
     return (
       <>
-        <LoginPage
-          hasUsers={hasUsers}
-          hasLegacyData={hasLegacyData}
-          onAuthSuccess={handleAuthSuccess}
-        />
+        <LoginPage hasUsers={hasUsers} onAuthSuccess={handleAuthSuccess} />
         {toastMessage && (
           <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 animate-bounce">
             <div className="px-4 py-2.5 bg-[#121212] text-white border-2 border-[#FFD15C] rounded-2xl shadow-[4px_4px_0px_#121212] text-xs sm:text-sm font-black flex items-center gap-2">

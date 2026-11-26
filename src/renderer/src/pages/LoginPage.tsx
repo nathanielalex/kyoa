@@ -10,14 +10,12 @@ import {
   LogIn,
   ShieldCheck,
   Smile,
-  SparkleIcon,
   User,
   UserPlus
 } from '../components/Icons'
 
 export interface LoginPageProps {
   hasUsers: boolean
-  hasLegacyData: boolean
   onAuthSuccess: (result: AuthResult) => void
 }
 
@@ -31,11 +29,7 @@ function formatIpcError(error: unknown, fallback: string): string {
   return stripped.trim() || fallback
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({
-  hasUsers,
-  hasLegacyData,
-  onAuthSuccess
-}) => {
+export const LoginPage: React.FC<LoginPageProps> = ({ hasUsers, onAuthSuccess }) => {
   const [mode, setMode] = useState<AuthMode>(hasUsers ? 'login' : 'register')
   const [username, setUsername] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -154,17 +148,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <span>Create Account</span>
             </button>
           </div>
-
-          {/* Legacy Migration Banner */}
-          {!hasUsers && hasLegacyData && mode === 'register' && (
-            <div className="mb-5 p-3.5 rounded-2xl bg-[#FFD15C]/45 border-2 border-[#121212] shadow-[2px_2px_0px_#121212] flex items-start gap-2.5">
-              <SparkleIcon className="w-4 h-4 text-[#121212] shrink-0 mt-0.5" />
-              <p className="text-xs font-bold text-[#121212] leading-relaxed">
-                Existing local habits detected! Creating this first account will automatically
-                migrate your saved habits and streaks into your personal database.
-              </p>
-            </div>
-          )}
 
           {/* Error Alert */}
           {errorMessage && (

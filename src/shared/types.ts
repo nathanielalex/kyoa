@@ -92,13 +92,11 @@ export interface LoginInput {
 
 export interface AuthResult {
   user: AuthUser
-  migratedLegacyData?: boolean
 }
 
 export interface AuthSessionState {
   user: AuthUser | null
   hasUsers: boolean
-  hasLegacyData: boolean
 }
 
 export interface KyoaApi {

@@ -1,7 +1,6 @@
 import Database from 'better-sqlite3'
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'crypto'
 import { app } from 'electron'
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'fs'
 import { basename, join } from 'path'
 import { AuthResult, AuthSessionState, AuthUser, LoginInput, RegisterInput } from '../../shared/types'
 import { getAuthDatabase } from '../db/authConnection'
@@ -39,10 +38,6 @@ function getUserDbPath(dataDir: string, dbFilename: string): string {
     throw new Error('Invalid user database filename')
   }
   return join(getUsersDbDir(dataDir), safeName)
-}
-
-function getLegacyDbPath(dataDir: string): string {
-  return join(dataDir, 'kyoa.db')
 }
 
 function rowToAuthUser(row: UserRow): AuthUser {
@@ -87,53 +82,19 @@ function clearSession(authDb: Database.Database): void {
   authDb.prepare('DELETE FROM auth_session WHERE id = 1').run()
 }
 
-function migrateLegacyDatabaseIfPresent(dataDir: string, targetDbPath: string): boolean {
-  const legacyPath = getLegacyDbPath(dataDir)
-  if (!existsSync(legacyPath)) {
-    return false
-  }
-
-  // Checkpoint any WAL frames so kyoa.db contains the complete dataset before copying.
-  let legacyDb: Database.Database | null = null
-  try {
-    legacyDb = new Database(legacyPath)
-    legacyDb.pragma('wal_checkpoint(TRUNCATE)')
-  } finally {
-    legacyDb?.close()
-  }
-
-  mkdirSync(getUsersDbDir(dataDir), { recursive: true })
-  copyFileSync(legacyPath, targetDbPath)
-
-  // Preserve original file as a backup so legacy data is never lost.
-  const backupPath = join(dataDir, 'kyoa.db.migrated')
-  if (existsSync(backupPath)) {
-    rmSync(backupPath, { force: true })
-  }
-  renameSync(legacyPath, backupPath)
-  rmSync(`${legacyPath}-wal`, { force: true })
-  rmSync(`${legacyPath}-shm`, { force: true })
-
-  return true
-}
-
 export function getCurrentUser(): AuthUser | null {
   return currentUser
 }
 
 export function getSessionState(
-  dataDir?: string,
   authDb: Database.Database = getAuthDatabase()
 ): AuthSessionState {
-  const resolvedDir = resolveDataDir(dataDir)
   const countRow = authDb.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number }
   const hasUsers = countRow.count > 0
-  const hasLegacyData = !hasUsers && existsSync(getLegacyDbPath(resolvedDir))
 
   return {
     user: currentUser && isUserDatabaseOpen() ? currentUser : null,
-    hasUsers,
-    hasLegacyData
+    hasUsers
   }
 }
 
@@ -198,9 +159,6 @@ export function registerUser(
     throw new Error('Username is already taken.')
   }
 
-  const countRow = authDb.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number }
-  const isFirstUser = countRow.count === 0
-
   const id = randomUUID()
   const dbFilename = `${id}.db`
   const { hash, salt } = hashPassword(password)
@@ -228,11 +186,6 @@ export function registerUser(
   const resolvedDir = resolveDataDir(dataDir)
   const userDbPath = getUserDbPath(resolvedDir, dbFilename)
 
-  let migratedLegacyData = false
-  if (isFirstUser) {
-    migratedLegacyData = migrateLegacyDatabaseIfPresent(resolvedDir, userDbPath)
-  }
-
   openUserDatabase(userDbPath)
   saveSession(authDb, id)
 
@@ -244,10 +197,7 @@ export function registerUser(
   }
   currentUser = user
 
-  return {
-    user,
-    migratedLegacyData
-  }
+  return { user }
 }
 
 export function loginUser(
