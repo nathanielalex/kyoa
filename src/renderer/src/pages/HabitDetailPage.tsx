@@ -12,7 +12,8 @@ import {
   ChevronRightIcon,
   TrashIcon
 } from '../components/Icons'
-import { Award, TrendingUp, Info, RotateCcw, Calendar as CalendarLucide, Zap } from 'lucide-react'
+import { Award, TrendingUp, Info, Calendar as CalendarLucide, Zap } from 'lucide-react'
+import { INTENSITY_LEVELS, IntensityPicker } from '../components/IntensityPicker'
 
 export interface HabitDetailPageProps {
   habits: Habit[]
@@ -31,14 +32,8 @@ export interface DayData {
   isFuture: boolean
 }
 
-// 5-level GitHub Mint color scale matching design specs
-const MINT_SCALE: [string, string, string, string, string] = [
-  '#EFE8DC', // Level 0 (Empty light cream)
-  '#C6E7D1', // Level 1 (Soft mint)
-  '#8CD5A6', // Level 2 (Medium mint)
-  '#50B47A', // Level 3 (Vibrant green)
-  '#2A7E4F' // Level 4 (Deep solid forest green)
-]
+// 5-level GitHub Mint color scale derived from shared INTENSITY_LEVELS
+const MINT_SCALE = INTENSITY_LEVELS.map((item) => item.color)
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_FULL_NAMES = [
@@ -191,6 +186,12 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
   } | null>(null)
 
   const [completions, setCompletions] = useState<Record<string, DayCompletion>>({})
+  const [isSavingDay, setIsSavingDay] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setSaveError(null)
+  }, [selectedDateStr])
 
   // Generate calendar weeks
   const weeks = useMemo(
@@ -341,7 +342,9 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
     count: number,
     note: string
   ): Promise<void> => {
-    if (!habit) return
+    if (!habit || isSavingDay) return
+    setIsSavingDay(true)
+    setSaveError(null)
     try {
       const { habit: updatedHabit, completion } = await window.api.completions.upsert(
         {
@@ -369,26 +372,29 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
       onHabitUpdated?.(updatedHabit)
     } catch (error) {
       console.error('Failed to persist completion:', error)
+      setSaveError('Could not save session intensity. Please try again.')
+    } finally {
+      setIsSavingDay(false)
     }
   }
 
-  // Cycle activity level on selected day (0 -> 1 -> 2 -> 3 -> 4 -> 0)
-  const handleCycleDayLevel = (dateStr: string): void => {
+  // Set activity intensity level directly on selected day (0..4)
+  const handleSetDayLevel = (dateStr: string, level: CompletionLevel): void => {
+    if (!habit || isSavingDay) return
     const current = completions[dateStr] || { level: 0, count: 0 }
-    const nextLevel = ((current.level + 1) % 5) as CompletionLevel
-    const nextCount = nextLevel === 0 ? 0 : nextLevel >= 3 ? 2 : 1
-    let note = ''
-    if (nextLevel === 1) note = 'Light session completed'
-    else if (nextLevel === 2) note = 'Target routine completed'
-    else if (nextLevel === 3) note = 'Strong session completed'
-    else if (nextLevel === 4) note = 'Peak milestone session!'
+    if (current.level === level) return
 
-    void persistDayCompletion(dateStr, nextLevel, nextCount, note)
+    const meta = INTENSITY_LEVELS[level]
+    const presetNotes = new Set(INTENSITY_LEVELS.map((item) => item.defaultNote))
+    const hasCustomNote = Boolean(current.note && !presetNotes.has(current.note))
+    const nextNote = level === 0 ? '' : hasCustomNote ? current.note! : meta.defaultNote
+
+    void persistDayCompletion(dateStr, level, meta.count, nextNote)
   }
 
   // Toggle selected day between completed and uncompleted
   const handleToggleDayStatus = (dateStr: string): void => {
-    if (!habit) return
+    if (!habit || isSavingDay) return
     const current = completions[dateStr] || { level: 0, count: 0 }
     const isNowDone = current.level === 0
     const nextLevel: CompletionLevel = isNowDone ? 3 : 0
@@ -406,20 +412,8 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
   }
 
   // Get level tooltip text
-  const getLevelLabel = (level: number): string => {
-    switch (level) {
-      case 1:
-        return '1 session (Light)'
-      case 2:
-        return 'Target met (Regular)'
-      case 3:
-        return 'Strong session (Active)'
-      case 4:
-        return 'Milestone session (Peak)'
-      default:
-        return 'No activity (Rest)'
-    }
-  }
+  const getLevelLabel = (level: number): string =>
+    INTENSITY_LEVELS[level]?.label ?? INTENSITY_LEVELS[0].label
 
   // Fallback if habit is not found
   if (!habit) {
@@ -460,8 +454,9 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
           {/* Today Check-in Fast Button */}
           <button
             type="button"
+            disabled={isSavingDay}
             onClick={handleToggleToday}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] transition-all cursor-pointer active:translate-x-0.5 active:translate-y-0.5 active:shadow-none ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] transition-all cursor-pointer active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-60 disabled:pointer-events-none ${
               habit.completedToday
                 ? 'bg-[#65C18C] text-[#121212]'
                 : 'bg-[#FFD15C] text-[#121212] hover:bg-[#FFE082]'
@@ -698,9 +693,6 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
                             onClick={() => {
                               setSelectedDateStr(day.dateStr)
                             }}
-                            onDoubleClick={() => {
-                              if (!day.isFuture) handleCycleDayLevel(day.dateStr)
-                            }}
                             onMouseEnter={(e) => {
                               const rect = e.currentTarget.getBoundingClientRect()
                               setHoveredDay({
@@ -837,33 +829,22 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
               </div>
             </div>
 
-            {/* Quick Actions for Selected Day */}
+            {/* Direct 5-Swatch Intensity Picker for Selected Day */}
             {!isSelectedFuture ? (
-              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                <button
-                  type="button"
-                  onClick={() => handleCycleDayLevel(selectedDateStr)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] bg-white text-[#121212] text-xs font-bold shadow-[2px_2px_0px_#121212] hover:bg-[#F2EDE0] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer whitespace-nowrap"
-                  title="Cycle completion level from 0 to 4"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Cycle Level ({selectedEntry.level}/4)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleToggleDayStatus(selectedDateStr)}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border-2 border-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer whitespace-nowrap ${
-                    selectedEntry.level > 0
-                      ? 'bg-[#65C18C] text-[#121212] hover:bg-[#58b07d]'
-                      : 'bg-[#FFD15C] text-[#121212] hover:bg-[#ffd978]'
-                  }`}
-                >
-                  <div className="w-3.5 h-3.5 rounded border border-[#121212] bg-white flex items-center justify-center">
-                    {selectedEntry.level > 0 && <CheckIcon className="w-2.5 h-2.5 text-[#121212]" />}
-                  </div>
-                  <span>{selectedEntry.level > 0 ? 'Mark Incomplete' : 'Mark Completed'}</span>
-                </button>
+              <div className="flex flex-col sm:items-end gap-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C5C66]">
+                    Session Intensity
+                  </span>
+                  {isSavingDay && (
+                    <span className="text-[11px] font-bold text-[#5C5C66]">Saving...</span>
+                  )}
+                </div>
+                <IntensityPicker
+                  value={selectedEntry.level}
+                  onChange={(level) => handleSetDayLevel(selectedDateStr, level)}
+                  disabled={isSavingDay}
+                />
               </div>
             ) : (
               <div className="text-xs font-bold text-[#8F8F99] italic">
@@ -871,6 +852,15 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
               </div>
             )}
           </div>
+
+          {saveError && (
+            <div
+              role="alert"
+              className="mt-3 px-3 py-2 rounded-xl bg-[#F36B4F]/15 border-2 border-[#121212] text-xs font-bold text-[#121212] shadow-[2px_2px_0px_#121212]"
+            >
+              {saveError}
+            </div>
+          )}
         </div>
       </div>
 
