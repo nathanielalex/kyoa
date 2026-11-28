@@ -23,6 +23,7 @@ import {
   setHabitArchived,
   updateHabit
 } from '../db/habitRepository'
+import { getHabitMilestoneProgress } from '../db/milestoneRepository'
 import { getAllSettings, getSetting, setSetting } from '../db/settingsRepository'
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
@@ -173,6 +174,21 @@ export function registerIpcHandlers(): void {
         assertValidDate(todayDate, 'todayDate')
       }
       return toggleTodayCompletion(habitId, todayDate)
+    }
+  )
+
+  // Milestones
+  ipcMain.handle(
+    IPC_CHANNELS.MILESTONES_LIST_BY_HABIT,
+    (_event, habitId: string, todayDate?: string) => {
+      assertAuthenticated()
+      if (!habitId || typeof habitId !== 'string') {
+        throw new Error('Habit id is required')
+      }
+      if (todayDate) {
+        assertValidDate(todayDate, 'todayDate')
+      }
+      return getHabitMilestoneProgress(habitId, todayDate)
     }
   )
 

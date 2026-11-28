@@ -1,19 +1,18 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react'
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { CompletionLevel, DayCompletion, Habit } from '../types/habit'
+import { CompletionLevel, DayCompletion, Habit, HabitMilestoneProgress } from '../types/habit'
 import { formatDateStringUTC, getLocalDateString, parseDateStringUTC } from '../utils/schedule'
 import {
   ArrowLeftIcon,
   FlameIcon,
   CheckIcon,
   HabitIcon,
-  Flower2,
   CalendarIcon,
-  ChevronRightIcon,
   TrashIcon
 } from '../components/Icons'
-import { Award, TrendingUp, Info, Calendar as CalendarLucide, Zap } from 'lucide-react'
+import { Award, TrendingUp, Info, Calendar as CalendarLucide } from 'lucide-react'
 import { INTENSITY_LEVELS, IntensityPicker } from '../components/IntensityPicker'
+import { MilestoneCard } from '../components/MilestoneCard'
 
 export interface HabitDetailPageProps {
   habits: Habit[]
@@ -186,6 +185,9 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
   } | null>(null)
 
   const [completions, setCompletions] = useState<Record<string, DayCompletion>>({})
+  const [milestoneProgress, setMilestoneProgress] = useState<HabitMilestoneProgress | null>(null)
+  const [isLoadingMilestones, setIsLoadingMilestones] = useState(false)
+  const [milestoneError, setMilestoneError] = useState<string | null>(null)
   const [isSavingDay, setIsSavingDay] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -232,6 +234,55 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
       isMounted = false
     }
   }, [habitId, weeks])
+
+  // Load milestone progress from SQLite
+  const loadMilestones = useCallback(async () => {
+    if (!habitId) return
+    setIsLoadingMilestones(true)
+    setMilestoneError(null)
+    try {
+      const progress = await window.api.milestones.listByHabit(habitId, todayStr)
+      setMilestoneProgress(progress)
+    } catch (error) {
+      console.error('Failed to load habit milestones:', error)
+      setMilestoneError('Could not load milestone progress.')
+    } finally {
+      setIsLoadingMilestones(false)
+    }
+  }, [habitId, todayStr])
+
+  useEffect(() => {
+    if (!habitId) {
+      setMilestoneProgress(null)
+      return
+    }
+
+    let isMounted = true
+    setIsLoadingMilestones(true)
+    setMilestoneError(null)
+    window.api.milestones
+      .listByHabit(habitId, todayStr)
+      .then((progress) => {
+        if (isMounted) {
+          setMilestoneProgress(progress)
+        }
+      })
+      .catch((error) => {
+        console.error('Failed to load habit milestones:', error)
+        if (isMounted) {
+          setMilestoneError('Could not load milestone progress.')
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoadingMilestones(false)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [habitId, todayStr])
 
   // Auto-scroll heatmap to the right on load or view change so today/current month is visible
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -346,7 +397,11 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
     setIsSavingDay(true)
     setSaveError(null)
     try {
-      const { habit: updatedHabit, completion } = await window.api.completions.upsert(
+      const {
+        habit: updatedHabit,
+        completion,
+        milestones: updatedMilestones
+      } = await window.api.completions.upsert(
         {
           habitId: habit.id,
           date: dateStr,
@@ -369,6 +424,8 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
         }
       })
 
+      setMilestoneProgress(updatedMilestones)
+      setMilestoneError(null)
       onHabitUpdated?.(updatedHabit)
     } catch (error) {
       console.error('Failed to persist completion:', error)
@@ -917,53 +974,16 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
           </div>
         </div>
 
-        {/* Milestone & Mascot Card (1 Col) */}
-        <div className="bg-[#F2EDE0] border-2 border-[#121212] rounded-3xl p-6 shadow-[4px_4px_0px_#121212] flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-xl border-2 border-[#121212] bg-[#FFD15C] flex items-center justify-center shadow-[2px_2px_0px_#121212]">
-                <Flower2 className="w-5 h-5 text-[#121212]" />
-              </div>
-              <div>
-                <h4 className="font-bold text-sm text-[#121212]">Next Milestone</h4>
-                <p className="text-xs text-[#5C5C66]">Consistent Action</p>
-              </div>
-            </div>
-
-            <div className="p-3.5 bg-white rounded-2xl border-2 border-[#121212] shadow-[2px_2px_0px_#121212] my-3">
-              <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                <span className="flex items-center gap-1 text-[#121212]">
-                  <Zap className="w-3.5 h-3.5 text-[#F36B4F]" /> 30-Day Streak
-                </span>
-                <span className="text-[#5C5C66]">
-                  {Math.min(30, stats.currentStreak)} / 30
-                </span>
-              </div>
-              <div className="w-full h-3 bg-[#EFE8DC] rounded-full border border-[#121212] overflow-hidden">
-                <div
-                  className="h-full bg-[#65C18C] border-r border-[#121212] transition-all duration-300"
-                  style={{
-                    width: `${Math.min(100, Math.round((stats.currentStreak / 30) * 100))}%`
-                  }}
-                />
-              </div>
-              <p className="text-[11px] font-semibold text-[#5C5C66] mt-2">
-                {stats.currentStreak >= 30
-                  ? '🎉 30-Day Milestone reached! Outstanding dedication!'
-                  : `${30 - stats.currentStreak} more days to reach the 30-Day Bronze Trophy!`}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="w-full mt-4 py-2 px-4 rounded-xl border-2 border-[#121212] bg-[#FFD15C] text-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer flex items-center justify-center gap-1.5"
-          >
-            <span>Return to Habits Overview</span>
-            <ChevronRightIcon className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        {/* Milestone & Trophy Card (1 Col) */}
+        <MilestoneCard
+          progress={milestoneProgress}
+          isLoading={isLoadingMilestones}
+          error={milestoneError}
+          onRetry={() => {
+            void loadMilestones()
+          }}
+          onReturnOverview={() => navigate('/')}
+        />
       </div>
     </div>
   )

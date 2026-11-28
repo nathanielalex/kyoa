@@ -52,6 +52,24 @@ const MIGRATIONS: Migration[] = [
         updated_at TEXT NOT NULL
       );
     `
+  },
+  {
+    version: 2,
+    name: 'habit_milestones',
+    sql: `
+      CREATE TABLE IF NOT EXISTS habit_milestones (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        habit_id      TEXT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+        milestone_key TEXT NOT NULL,
+        target_days   INTEGER NOT NULL CHECK(target_days > 0),
+        achieved_at   TEXT NOT NULL,
+        achieved_date TEXT NOT NULL CHECK(achieved_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        UNIQUE(habit_id, milestone_key)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_habit_milestones_habit
+        ON habit_milestones (habit_id, target_days ASC);
+    `
   }
 ]
 

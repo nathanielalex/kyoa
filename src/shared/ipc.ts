@@ -12,6 +12,7 @@ export const IPC_CHANNELS = {
   COMPLETIONS_LIST_BY_HABIT: 'completions:listByHabit',
   COMPLETIONS_UPSERT: 'completions:upsert',
   COMPLETIONS_TOGGLE_TODAY: 'completions:toggleToday',
+  MILESTONES_LIST_BY_HABIT: 'milestones:listByHabit',
   SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
   SETTINGS_GET_ALL: 'settings:getAll'

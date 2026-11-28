@@ -1,3 +1,7 @@
+import type { MilestoneDefinition, MilestoneTier } from './milestones'
+
+export type { MilestoneDefinition, MilestoneTier }
+
 export type HabitCategory = 'All' | 'Fitness' | 'Coding' | 'Mindfulness' | 'Productivity' | 'Daily'
 
 export type StoredHabitCategory = Exclude<HabitCategory, 'All'>
@@ -94,6 +98,27 @@ export interface AuthResult {
   user: AuthUser
 }
 
+export interface HabitMilestoneItem extends MilestoneDefinition {
+  achieved: boolean
+  achievedAt?: string
+  achievedDate?: string
+}
+
+export interface HabitMilestoneProgress {
+  habitId: string
+  currentStreak: number
+  bestStreak: number
+  unlockedCount: number
+  totalCount: number
+  nextMilestone: MilestoneDefinition | null
+  progressCurrent: number
+  progressTarget: number
+  progressPercent: number
+  daysRemaining: number
+  milestones: HabitMilestoneItem[]
+  newlyUnlocked: HabitMilestoneItem[]
+}
+
 export interface AuthSessionState {
   user: AuthUser | null
   hasUsers: boolean
@@ -126,6 +151,7 @@ export interface KyoaApi {
     ) => Promise<{
       habit: Habit
       completion: DayCompletion
+      milestones: HabitMilestoneProgress
     }>
     toggleToday: (
       habitId: string,
@@ -134,6 +160,9 @@ export interface KyoaApi {
       habit: Habit
       completedToday: boolean
     }>
+  }
+  milestones: {
+    listByHabit: (habitId: string, todayDate?: string) => Promise<HabitMilestoneProgress>
   }
   settings: {
     get: <T = unknown>(key: string) => Promise<T | null>

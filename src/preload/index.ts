@@ -39,6 +39,10 @@ const api: KyoaApi = {
     toggleToday: (habitId: string, todayDate?: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.COMPLETIONS_TOGGLE_TODAY, habitId, todayDate)
   },
+  milestones: {
+    listByHabit: (habitId: string, todayDate?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.MILESTONES_LIST_BY_HABIT, habitId, todayDate)
+  },
   settings: {
     get: <T = unknown>(key: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET, key) as Promise<T | null>,

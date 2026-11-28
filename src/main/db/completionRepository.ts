@@ -1,8 +1,15 @@
 import type Database from 'better-sqlite3'
 import { getLocalDateString } from '../../shared/schedule'
-import { CompletionLevel, DayCompletion, Habit, UpsertCompletionInput } from '../../shared/types'
+import {
+  CompletionLevel,
+  DayCompletion,
+  Habit,
+  HabitMilestoneProgress,
+  UpsertCompletionInput
+} from '../../shared/types'
 import { getDatabase } from './connection'
 import { getHabitById } from './habitRepository'
+import { syncHabitMilestones } from './milestoneRepository'
 
 interface CompletionRow {
   completed_date: string
@@ -41,7 +48,7 @@ export function upsertCompletion(
   input: UpsertCompletionInput,
   todayDate: string = getLocalDateString(),
   db: Database.Database = getDatabase()
-): { habit: Habit; completion: DayCompletion } {
+): { habit: Habit; completion: DayCompletion; milestones: HabitMilestoneProgress } {
   const trimmedNote = input.note?.trim() ?? ''
   const normalizedCount =
     input.count !== undefined ? input.count : input.level === 0 ? 0 : input.level >= 3 ? 2 : 1
@@ -80,13 +87,16 @@ export function upsertCompletion(
     throw new Error(`Habit not found: ${input.habitId}`)
   }
 
+  const milestones = syncHabitMilestones(habit.id, habit.streak, habit.bestStreak, todayDate, db)
+
   return {
     habit,
     completion: {
       level: input.level,
       count: normalizedCount,
       note: trimmedNote || undefined
-    }
+    },
+    milestones
   }
 }
 
