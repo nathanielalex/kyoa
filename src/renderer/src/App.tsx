@@ -6,7 +6,7 @@ import { Navbar } from './components/Navbar'
 import { AddHabitModal } from './components/AddHabitModal'
 import { DeleteHabitModal } from './components/DeleteHabitModal'
 import { SparkleIcon } from './components/Icons'
-import { HomePage, HabitDetailPage, LoginPage } from './pages'
+import { HomePage, HabitDetailPage, MilestonesPage, LoginPage } from './pages'
 
 export default function App(): React.JSX.Element {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
@@ -263,6 +263,10 @@ export default function App(): React.JSX.Element {
                     onDeleteHabitRequest={handleRequestDeleteHabit}
                   />
                 }
+              />
+              <Route
+                path="/habits/:id/milestones"
+                element={<MilestonesPage habits={habits} />}
               />
               {/* Catch-all unknown routes: redirect to Home */}
               <Route path="*" element={<Navigate to="/" replace />} />

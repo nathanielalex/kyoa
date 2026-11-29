@@ -982,7 +982,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
           onRetry={() => {
             void loadMilestones()
           }}
-          onReturnOverview={() => navigate('/')}
+          onViewMilestones={() => navigate(`/habits/${habit.id}/milestones`)}
         />
       </div>
     </div>

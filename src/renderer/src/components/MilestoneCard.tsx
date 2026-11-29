@@ -8,10 +8,10 @@ export interface MilestoneCardProps {
   isLoading: boolean
   error: string | null
   onRetry: () => void
-  onReturnOverview: () => void
+  onViewMilestones: () => void
 }
 
-const TIER_COLORS: Record<MilestoneTier, { badgeBg: string; pillBg: string }> = {
+export const TIER_COLORS: Record<MilestoneTier, { badgeBg: string; pillBg: string }> = {
   starter: { badgeBg: '#8DB5F5', pillBg: '#E6F0FD' },
   bronze: { badgeBg: '#F6B17A', pillBg: '#FDF0E4' },
   silver: { badgeBg: '#D8DDE6', pillBg: '#F1F3F7' },
@@ -24,7 +24,7 @@ export const MilestoneCard: React.FC<MilestoneCardProps> = ({
   isLoading,
   error,
   onRetry,
-  onReturnOverview
+  onViewMilestones
 }) => {
   const activeTier: MilestoneTier = progress?.nextMilestone?.tier ?? 'legend'
   const headerAccent = TIER_COLORS[activeTier].badgeBg
@@ -176,10 +176,10 @@ export const MilestoneCard: React.FC<MilestoneCardProps> = ({
 
       <button
         type="button"
-        onClick={onReturnOverview}
+        onClick={onViewMilestones}
         className="w-full mt-4 py-2 px-4 rounded-xl border-2 border-[#121212] bg-[#FFD15C] text-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer flex items-center justify-center gap-1.5"
       >
-        <span>Return to Habits Overview</span>
+        <span>Explore All Milestones</span>
         <ChevronRightIcon className="w-3.5 h-3.5" />
       </button>
     </div>
