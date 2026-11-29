@@ -13,11 +13,13 @@ export type {
   HabitFrequency,
   HabitMilestoneItem,
   HabitMilestoneProgress,
+  HeroStatsSummary,
   LoginInput,
   MilestoneDefinition,
   MilestoneTier,
   RegisterInput,
   StoredHabitCategory,
+  TopStreakHabitSummary,
   UpdateHabitInput,
   UpsertCompletionInput
 } from '@shared/types'

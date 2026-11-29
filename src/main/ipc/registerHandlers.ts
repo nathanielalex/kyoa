@@ -25,6 +25,7 @@ import {
 } from '../db/habitRepository'
 import { getHabitMilestoneProgress } from '../db/milestoneRepository'
 import { getAllSettings, getSetting, setSetting } from '../db/settingsRepository'
+import { getHeroStatsSummary } from '../db/statsRepository'
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
@@ -191,6 +192,15 @@ export function registerIpcHandlers(): void {
       return getHabitMilestoneProgress(habitId, todayDate)
     }
   )
+
+  // Stats
+  ipcMain.handle(IPC_CHANNELS.STATS_GET_HERO_SUMMARY, (_event, todayDate?: string) => {
+    assertAuthenticated()
+    if (todayDate) {
+      assertValidDate(todayDate, 'todayDate')
+    }
+    return getHeroStatsSummary(todayDate)
+  })
 
   // Settings
   ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, (_event, key: string) => {

@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Habit, FilterTab } from '../types/habit'
+import { FilterTab, Habit, HeroStatsSummary } from '../types/habit'
+import { getLocalDateString } from '../utils/schedule'
 import { HeroStats } from '../components/HeroStats'
 import { HabitCard } from '../components/HabitCard'
 import { EmptyState } from '../components/EmptyState'
@@ -24,6 +25,36 @@ export const HomePage: React.FC<HomePageProps> = ({
   const navigate = useNavigate()
   const [searchQuery, setSearchQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState<FilterTab>('All')
+  const [heroStats, setHeroStats] = useState<HeroStatsSummary | null>(null)
+  const [isStatsLoading, setIsStatsLoading] = useState(true)
+  const [statsError, setStatsError] = useState<string | null>(null)
+  const habitsSectionRef = useRef<HTMLElement>(null)
+
+  const loadHeroStats = useCallback(async (shouldIgnore?: () => boolean): Promise<void> => {
+    setIsStatsLoading(true)
+    setStatsError(null)
+    try {
+      const summary = await window.api.stats.getHeroSummary(getLocalDateString())
+      if (shouldIgnore?.()) return
+      setHeroStats(summary)
+    } catch (error) {
+      console.error('Failed to load hero stats:', error)
+      if (shouldIgnore?.()) return
+      setStatsError('Could not load habit stats.')
+    } finally {
+      if (!shouldIgnore?.()) {
+        setIsStatsLoading(false)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    let isCancelled = false
+    void loadHeroStats(() => isCancelled)
+    return () => {
+      isCancelled = true
+    }
+  }, [habits, loadHeroStats])
 
   // Filtered habits according to search and active tab
   const filteredHabits = useMemo(() => {
@@ -40,15 +71,6 @@ export const HomePage: React.FC<HomePageProps> = ({
     })
   }, [habits, searchQuery, activeCategory])
 
-  // Aggregate statistics
-  const bestStreak = useMemo(() => {
-    return Math.max(...habits.map((h) => h.streak), 0)
-  }, [habits])
-
-  const completedCount = useMemo(() => {
-    return habits.filter((h) => h.completedToday).length
-  }, [habits])
-
   const handleSelectHabit = (habit: Habit): void => {
     navigate(`/habits/${habit.id}`)
   }
@@ -58,17 +80,27 @@ export const HomePage: React.FC<HomePageProps> = ({
     setActiveCategory('All')
   }
 
+  const handleViewTodayHabits = (): void => {
+    if (searchQuery || activeCategory !== 'All') {
+      handleResetFilters()
+    }
+    habitsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   return (
     <main className="space-y-6 animate-in fade-in duration-150">
       {/* Top Stat Highlight Cards */}
       <HeroStats
-        bestStreak={bestStreak}
-        completedCount={completedCount}
-        totalCount={habits.length}
+        stats={heroStats}
+        isLoading={isStatsLoading}
+        error={statsError}
+        onRetry={() => void loadHeroStats()}
+        onSelectTopHabit={(habitId) => navigate(`/habits/${habitId}`)}
+        onViewTodayHabits={handleViewTodayHabits}
       />
 
       {/* Section Controls: Filter Tabs & Habit Count */}
-      <section className="pt-2">
+      <section ref={habitsSectionRef} className="pt-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b-2 border-[#121212]/10">
           <div className="flex items-center gap-2.5">
             <h2 className="text-xl sm:text-2xl font-black font-display tracking-tight text-[#121212]">

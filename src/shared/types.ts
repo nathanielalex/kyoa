@@ -124,6 +124,26 @@ export interface AuthSessionState {
   hasUsers: boolean
 }
 
+export interface TopStreakHabitSummary {
+  id: string
+  title: string
+  category: StoredHabitCategory
+  streak: number
+  bestStreak: number
+  color: HabitColor
+  iconName: string
+}
+
+export interface HeroStatsSummary {
+  bestStreak: number
+  allTimeBestStreak: number
+  topStreakHabit: TopStreakHabitSummary | null
+  completedTodayCount: number
+  totalActiveHabits: number
+  todayCompletionPercent: number
+  streakStatusLabel: string
+}
+
 export interface KyoaApi {
   auth: {
     getSession: () => Promise<AuthSessionState>
@@ -163,6 +183,9 @@ export interface KyoaApi {
   }
   milestones: {
     listByHabit: (habitId: string, todayDate?: string) => Promise<HabitMilestoneProgress>
+  }
+  stats: {
+    getHeroSummary: (todayDate?: string) => Promise<HeroStatsSummary>
   }
   settings: {
     get: <T = unknown>(key: string) => Promise<T | null>

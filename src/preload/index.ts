@@ -43,6 +43,10 @@ const api: KyoaApi = {
     listByHabit: (habitId: string, todayDate?: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.MILESTONES_LIST_BY_HABIT, habitId, todayDate)
   },
+  stats: {
+    getHeroSummary: (todayDate?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.STATS_GET_HERO_SUMMARY, todayDate)
+  },
   settings: {
     get: <T = unknown>(key: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET, key) as Promise<T | null>,
