@@ -135,41 +135,6 @@ export const MilestoneCard: React.FC<MilestoneCardProps> = ({
             </div>
 
             {/* Permanent Trophy Shelf */}
-            <div className="mt-3">
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#5C5C66] mb-1.5">
-                Trophy Shelf
-              </div>
-              <div className="grid grid-cols-5 gap-1.5">
-                {progress.milestones.map((item) => {
-                  const colors = TIER_COLORS[item.tier]
-                  const tooltip = item.achieved
-                    ? `${item.rewardLabel} — Unlocked ${item.achievedDate ?? ''}`.trim()
-                    : `${item.rewardLabel} — Reach a ${item.targetDays}-day streak`
-
-                  return (
-                    <div
-                      key={item.key}
-                      title={tooltip}
-                      className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border-2 text-center transition-all ${
-                        item.achieved
-                          ? 'border-[#121212] shadow-[1.5px_1.5px_0px_#121212] text-[#121212]'
-                          : 'border-[#121212]/20 bg-[#F8F5EC] text-[#8F8F99]'
-                      }`}
-                      style={item.achieved ? { backgroundColor: colors.badgeBg } : undefined}
-                    >
-                      {item.achieved ? (
-                        <Check className="w-3 h-3 stroke-[3]" />
-                      ) : (
-                        <Lock className="w-2.5 h-2.5" />
-                      )}
-                      <span className="text-[10px] font-black leading-tight mt-0.5">
-                        {item.targetDays}d
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
           </>
         )}
       </div>

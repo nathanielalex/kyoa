@@ -513,11 +513,10 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
             type="button"
             disabled={isSavingDay}
             onClick={handleToggleToday}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] transition-all cursor-pointer active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-60 disabled:pointer-events-none ${
-              habit.completedToday
-                ? 'bg-[#65C18C] text-[#121212]'
-                : 'bg-[#FFD15C] text-[#121212] hover:bg-[#FFE082]'
-            }`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] transition-all cursor-pointer active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-60 disabled:pointer-events-none ${habit.completedToday
+              ? 'bg-[#65C18C] text-[#121212]'
+              : 'bg-[#FFD15C] text-[#121212] hover:bg-[#FFE082]'
+              }`}
           >
             <div className="w-3.5 h-3.5 rounded border border-[#121212] bg-white flex items-center justify-center">
               {habit.completedToday && <CheckIcon className="w-2.5 h-2.5 text-[#121212]" />}
@@ -536,11 +535,6 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
               <span>Delete</span>
             </button>
           )}
-
-          <div className="flex items-center gap-2 text-xs font-bold text-[#5C5C66] bg-white px-2.5 py-1.5 rounded-xl border-2 border-[#121212] shadow-[2px_2px_0px_#121212]">
-            <span className="w-2 h-2 rounded-full bg-[#65C18C] border border-[#121212]" />
-            <span>Habit #{habit.id.slice(-4)}</span>
-          </div>
         </div>
       </div>
 
@@ -651,33 +645,30 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('last12Months')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                viewMode === 'last12Months'
-                  ? 'bg-[#121212] text-white'
-                  : 'text-[#5C5C66] hover:text-[#121212]'
-              }`}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${viewMode === 'last12Months'
+                ? 'bg-[#121212] text-white'
+                : 'text-[#5C5C66] hover:text-[#121212]'
+                }`}
             >
               Last 12 Mo
             </button>
             <button
               type="button"
               onClick={() => setViewMode('currentYear')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'currentYear'
-                  ? 'bg-[#121212] text-white'
-                  : 'text-[#5C5C66] hover:text-[#121212]'
-              }`}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'currentYear'
+                ? 'bg-[#121212] text-white'
+                : 'text-[#5C5C66] hover:text-[#121212]'
+                }`}
             >
               {currentYear}
             </button>
             <button
               type="button"
               onClick={() => setViewMode('previousYear')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'previousYear'
-                  ? 'bg-[#121212] text-white'
-                  : 'text-[#5C5C66] hover:text-[#121212]'
-              }`}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'previousYear'
+                ? 'bg-[#121212] text-white'
+                : 'text-[#5C5C66] hover:text-[#121212]'
+                }`}
             >
               {previousYear}
             </button>
@@ -761,19 +752,16 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
                             }}
                             onMouseLeave={() => setHoveredDay(null)}
                             style={{ backgroundColor: cellColor }}
-                            className={`w-3.5 h-3.5 rounded-[3px] border transition-all cursor-pointer relative ${
-                              day.isFuture
-                                ? 'border-dashed border-[#121212]/20 opacity-50 cursor-default'
-                                : 'border-[#121212]/25 hover:border-[#121212] hover:scale-125 hover:z-20'
-                            } ${
-                              day.isToday
+                            className={`w-3.5 h-3.5 rounded-[3px] border transition-all cursor-pointer relative ${day.isFuture
+                              ? 'border-dashed border-[#121212]/20 opacity-50 cursor-default'
+                              : 'border-[#121212]/25 hover:border-[#121212] hover:scale-125 hover:z-20'
+                              } ${day.isToday
                                 ? 'border-[#121212] ring-2 ring-[#FFD15C] ring-offset-1 z-10'
                                 : ''
-                            } ${
-                              isSelected
+                              } ${isSelected
                                 ? 'border-[#121212] ring-2 ring-[#121212] ring-offset-1 scale-110 z-20 shadow-[1px_1px_0px_#121212]'
                                 : ''
-                            }`}
+                              }`}
                             aria-label={`${formatDateDisplay(day.dateStr)}: ${entry.count} completions`}
                           />
                         )
@@ -956,13 +944,12 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
                   </span>
                   <div
                     style={{ height: `${heightPct}%` }}
-                    className={`w-full rounded-t-md border-2 border-[#121212] transition-all group-hover:scale-105 ${
-                      isPeak
-                        ? 'bg-[#FFD15C] shadow-[1px_1px_0px_#121212]'
-                        : m.completed > 0
-                          ? 'bg-[#65C18C]'
-                          : 'bg-[#EFE8DC]'
-                    }`}
+                    className={`w-full rounded-t-md border-2 border-[#121212] transition-all group-hover:scale-105 ${isPeak
+                      ? 'bg-[#FFD15C] shadow-[1px_1px_0px_#121212]'
+                      : m.completed > 0
+                        ? 'bg-[#65C18C]'
+                        : 'bg-[#EFE8DC]'
+                      }`}
                   />
                   <span className="text-[10px] font-bold text-[#5C5C66] mt-1.5">{m.name}</span>
                 </div>
