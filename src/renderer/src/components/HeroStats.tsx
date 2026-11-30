@@ -1,6 +1,6 @@
 import React from 'react'
 import { HeroStatsSummary } from '../types/habit'
-import { AlertCircle, ArrowRightIcon, Clock, Flame, Heart, Sparkles, ThumbsUp, Zap } from './Icons'
+import { AlertCircle, ArrowRightIcon, Flame, Sparkles, Zap } from './Icons'
 
 export interface HeroStatsProps {
   stats: HeroStatsSummary | null
@@ -122,15 +122,6 @@ export const HeroStats: React.FC<HeroStatsProps> = ({
               <Zap className="w-3.5 h-3.5 shrink-0" /> {stats.streakStatusLabel}
             </span>
           </div>
-
-          <div className="flex items-center gap-1.5 -mr-1 shrink-0">
-            <div className="w-8 h-8 rounded-xl bg-white border-2 border-[#121212] flex items-center justify-center shadow-[1.5px_1.5px_0px_#121212] transform -rotate-12">
-              <Zap className="w-4 h-4 text-[#121212]" />
-            </div>
-            <div className="w-8 h-8 rounded-xl bg-white border-2 border-[#121212] flex items-center justify-center shadow-[1.5px_1.5px_0px_#121212] transform rotate-6">
-              <Clock className="w-4 h-4 text-[#121212]" />
-            </div>
-          </div>
         </div>
       </div>
 
@@ -159,15 +150,6 @@ export const HeroStats: React.FC<HeroStatsProps> = ({
             <span className="inline-block px-2.5 py-1 bg-white/90 text-[#121212] font-extrabold text-[11px] rounded-lg border-2 border-[#121212] shadow-[1.5px_1.5px_0px_#121212]">
               {stats.todayCompletionPercent}% Consistency
             </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 -mr-1 shrink-0">
-            <div className="w-8 h-8 rounded-xl bg-white border-2 border-[#121212] flex items-center justify-center shadow-[1.5px_1.5px_0px_#121212] transform -rotate-6">
-              <Heart className="w-4 h-4 text-[#121212]" />
-            </div>
-            <div className="w-8 h-8 rounded-xl bg-white border-2 border-[#121212] flex items-center justify-center shadow-[1.5px_1.5px_0px_#121212] transform rotate-12">
-              <ThumbsUp className="w-4 h-4 text-[#121212]" />
-            </div>
           </div>
         </div>
       </div>

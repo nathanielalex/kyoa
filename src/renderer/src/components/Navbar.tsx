@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AuthUser } from '../types/habit'
-import { PlusIcon, BellIcon, Smile, User, LogOut, Database } from './Icons'
+import { PlusIcon, Smile, User, LogOut, Database } from './Icons'
+import { BellIcon } from 'lucide-react'
 
 interface NavbarProps {
   user: AuthUser
@@ -119,16 +120,6 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onOpenAddModal, onLogout }
           <span>New Habit</span>
         </button>
 
-        {/* Notification Bell */}
-        <button
-          type="button"
-          title="Notifications"
-          className="hidden sm:flex relative w-10 h-10 rounded-full bg-white border-2 border-[#121212] shadow-[2px_2px_0px_#121212] items-center justify-center text-[#121212] hover:bg-[#F2EDE0] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
-        >
-          <BellIcon className="w-4 h-4" />
-          <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-[#F36B4F] border border-[#121212] rounded-full" />
-        </button>
-
         {/* Desktop Account Avatar & Menu */}
         <div className="hidden md:block relative" ref={desktopMenuRef}>
           <button
@@ -136,7 +127,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onOpenAddModal, onLogout }
             onClick={() => setIsAccountMenuOpen((prev) => !prev)}
             title={`${user.displayName}'s Profile`}
             aria-label="Open account menu"
-            className="w-10 h-10 rounded-full border-2 border-[#121212] bg-[#FDBA9B] flex items-center justify-center shadow-[2px_2px_0px_#121212] select-none cursor-pointer hover:scale-105 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all"
+            className="w-10 h-10 rounded-full border-2 border-[#121212] bg-white flex items-center justify-center shadow-[2px_2px_0px_#121212] select-none cursor-pointer hover:scale-105 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all"
           >
             <User className="w-5 h-5 text-[#121212]" />
           </button>
