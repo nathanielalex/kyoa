@@ -13,6 +13,7 @@ export interface HomePageProps {
   habits: Habit[]
   onToggleComplete: (id: string, e: React.MouseEvent) => void
   onOpenAddModal: () => void
+  onEditHabitRequest: (habit: Habit) => void
   onDeleteHabitRequest: (habit: Habit) => void
 }
 
@@ -20,6 +21,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   habits,
   onToggleComplete,
   onOpenAddModal,
+  onEditHabitRequest,
   onDeleteHabitRequest
 }) => {
   const navigate = useNavigate()
@@ -170,6 +172,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 habit={habit}
                 onSelect={handleSelectHabit}
                 onToggleComplete={onToggleComplete}
+                onEditRequest={onEditHabitRequest}
                 onDeleteRequest={onDeleteHabitRequest}
               />
             ))}

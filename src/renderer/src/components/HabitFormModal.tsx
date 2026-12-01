@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   CreateHabitInput,
   DayOfWeek,
@@ -7,12 +7,15 @@ import {
   StoredHabitCategory
 } from '../types/habit'
 import { DAYS_OF_WEEK, formatSchedule } from '../utils/schedule'
-import { CrossIcon, HabitIcon, Sparkles, AlertCircle, ArrowRight } from './Icons'
+import { CrossIcon, EditIcon, HabitIcon, Sparkles, AlertCircle, ArrowRight } from './Icons'
 
-interface AddHabitModalProps {
+interface HabitFormModalProps {
   isOpen: boolean
+  habit?: Habit | null
+  isSubmitting: boolean
+  submitError: string | null
   onClose: () => void
-  onAddHabit: (newHabit: CreateHabitInput) => void
+  onSubmit: (input: CreateHabitInput, existingHabitId?: string) => void
 }
 
 const CATEGORIES: StoredHabitCategory[] = [
@@ -52,20 +55,60 @@ const FREQUENCY_MODES: Array<{ key: FrequencyMode; label: string }> = [
 
 const WEEKLY_TARGETS = [1, 2, 3, 4, 5, 6]
 const TIME_OF_DAY_OPTIONS = ['Anytime', 'Morning', 'Afternoon', 'Evening']
+const DEFAULT_DAYS: DayOfWeek[] = ['Mon', 'Wed', 'Fri']
 
-export const AddHabitModal: React.FC<AddHabitModalProps> = ({ isOpen, onClose, onAddHabit }) => {
-  const [title, setTitle] = useState('')
-  const [category, setCategory] = useState<StoredHabitCategory>('Fitness')
-  const [frequencyMode, setFrequencyMode] = useState<FrequencyMode>('daily')
-  const [weeklyTarget, setWeeklyTarget] = useState<number>(3)
-  const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>(['Mon', 'Wed', 'Fri'])
-  const [timeOfDay, setTimeOfDay] = useState<string>('Anytime')
-  const [selectedColor, setSelectedColor] = useState<Habit['color']>('yellow')
-  const [selectedIcon, setSelectedIcon] = useState('dumbbell')
-  const [description, setDescription] = useState('')
+interface HabitFormDialogProps {
+  habit?: Habit | null
+  isSubmitting: boolean
+  submitError: string | null
+  onClose: () => void
+  onSubmit: (input: CreateHabitInput, existingHabitId?: string) => void
+}
+
+const HabitFormDialog: React.FC<HabitFormDialogProps> = ({
+  habit,
+  isSubmitting,
+  submitError,
+  onClose,
+  onSubmit
+}) => {
+  const isEditMode = Boolean(habit)
+
+  const [title, setTitle] = useState(() => habit?.title ?? '')
+  const [category, setCategory] = useState<StoredHabitCategory>(() => habit?.category ?? 'Fitness')
+  const [frequencyMode, setFrequencyMode] = useState<FrequencyMode>(
+    () => habit?.frequency.type ?? 'daily'
+  )
+  const [weeklyTarget, setWeeklyTarget] = useState<number>(() =>
+    habit?.frequency.type === 'weekly_target' ? habit.frequency.targetPerWeek : 3
+  )
+  const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>(() =>
+    habit?.frequency.type === 'specific_days' && habit.frequency.days.length > 0
+      ? habit.frequency.days
+      : DEFAULT_DAYS
+  )
+  const [timeOfDay, setTimeOfDay] = useState<string>(
+    () => habit?.frequency.timeOfDay ?? 'Anytime'
+  )
+  const [selectedColor, setSelectedColor] = useState<Habit['color']>(
+    () => habit?.color ?? 'yellow'
+  )
+  const [selectedIcon, setSelectedIcon] = useState(() => habit?.iconName ?? 'dumbbell')
+  const [description, setDescription] = useState(() => habit?.description ?? '')
   const [error, setError] = useState('')
 
-  if (!isOpen) return null
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isSubmitting, onClose])
 
   const buildFrequency = (): HabitFrequency => {
     const time = timeOfDay === 'Anytime' ? undefined : timeOfDay
@@ -85,9 +128,12 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({ isOpen, onClose, o
 
   const frequency = buildFrequency()
   const schedulePreview = formatSchedule(frequency)
+  const displayedError = error || submitError
 
   const handleSubmit = (e: React.FormEvent): void => {
     e.preventDefault()
+    if (isSubmitting) return
+
     if (!title.trim()) {
       setError('Please enter a habit title')
       return
@@ -97,46 +143,65 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({ isOpen, onClose, o
       return
     }
 
-    const newHabitInput: CreateHabitInput = {
+    const trimmedDescription = description.trim()
+    const payload: CreateHabitInput = {
       title: title.trim(),
       category,
       frequency,
       color: selectedColor,
       iconName: selectedIcon,
-      description: description.trim() || undefined
+      // Pass explicit empty string in edit mode so clearing an existing description persists in SQLite
+      description: isEditMode ? trimmedDescription : trimmedDescription || undefined
     }
 
-    onAddHabit(newHabitInput)
-    // Reset form
-    setTitle('')
-    setFrequencyMode('daily')
-    setWeeklyTarget(3)
-    setSelectedDays(['Mon', 'Wed', 'Fri'])
-    setTimeOfDay('Anytime')
-    setDescription('')
-    setError('')
-    onClose()
+    onSubmit(payload, habit?.id)
   }
 
+  const submitLabel = isEditMode
+    ? isSubmitting
+      ? 'Saving...'
+      : 'Save Changes'
+    : isSubmitting
+      ? 'Creating...'
+      : 'Create Habit'
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200"
+      onClick={() => {
+        if (!isSubmitting) {
+          onClose()
+        }
+      }}
+    >
       <div
         className="relative w-full max-w-lg bg-white border-2 border-[#121212] rounded-3xl p-6 sm:p-7 shadow-[6px_6px_0px_#121212] flex flex-col max-h-[90vh] overflow-y-auto"
         role="dialog"
         aria-modal="true"
+        aria-labelledby="habit-form-modal-title"
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between pb-4 mb-4 border-b-2 border-[#121212]/10">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[#121212]" />
-            <h2 className="text-xl sm:text-2xl font-black font-display text-[#121212]">
-              New Habit Routine
+            {isEditMode ? (
+              <EditIcon className="w-5 h-5 text-[#121212]" />
+            ) : (
+              <Sparkles className="w-5 h-5 text-[#121212]" />
+            )}
+            <h2
+              id="habit-form-modal-title"
+              className="text-xl sm:text-2xl font-black font-display text-[#121212]"
+            >
+              {isEditMode ? 'Edit Habit Routine' : 'New Habit Routine'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full border-2 border-[#121212] bg-[#F8F5EC] flex items-center justify-center text-[#121212] hover:bg-[#F36B4F] hover:text-white transition-colors cursor-pointer shadow-[1.5px_1.5px_0px_#121212] active:translate-x-0.5 active:translate-y-0.5"
+            disabled={isSubmitting}
+            aria-label="Close habit form"
+            className="w-9 h-9 rounded-full border-2 border-[#121212] bg-[#F8F5EC] flex items-center justify-center text-[#121212] hover:bg-[#F36B4F] hover:text-white transition-colors cursor-pointer shadow-[1.5px_1.5px_0px_#121212] active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <CrossIcon className="w-4 h-4" />
           </button>
@@ -144,10 +209,10 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({ isOpen, onClose, o
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="space-y-4">
-          {error && (
+          {displayedError && (
             <div className="p-3 rounded-xl bg-[#F36B4F]/15 border-2 border-[#F36B4F] text-[#121212] text-xs font-bold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-[#F36B4F] shrink-0" />
-              <span>{error}</span>
+              <span>{displayedError}</span>
             </div>
           )}
 
@@ -376,20 +441,47 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({ isOpen, onClose, o
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border-2 border-[#121212] bg-[#F8F5EC] text-[#121212] text-xs font-bold hover:bg-[#F2EDE0] shadow-[2px_2px_0px_#121212] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
+              disabled={isSubmitting}
+              className="px-4 py-2.5 rounded-xl border-2 border-[#121212] bg-[#F8F5EC] text-[#121212] text-xs font-bold hover:bg-[#F2EDE0] shadow-[2px_2px_0px_#121212] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl border-2 border-[#121212] bg-[#FFD15C] text-[#121212] text-xs font-black hover:shadow-[3px_3px_0px_#121212] hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0px_#121212] shadow-[2px_2px_0px_#121212] transition-all cursor-pointer flex items-center gap-1.5"
+              disabled={isSubmitting}
+              className="px-5 py-2.5 rounded-xl border-2 border-[#121212] bg-[#FFD15C] text-[#121212] text-xs font-black hover:shadow-[3px_3px_0px_#121212] hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0px_#121212] shadow-[2px_2px_0px_#121212] transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed disabled:translate-y-0"
             >
-              <span>Create Habit</span>
+              <span>{submitLabel}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </form>
       </div>
     </div>
+  )
+}
+
+/**
+ * Reusable Neo-Brutalist modal for creating a new habit or editing an existing one.
+ */
+export const HabitFormModal: React.FC<HabitFormModalProps> = ({
+  isOpen,
+  habit,
+  isSubmitting,
+  submitError,
+  onClose,
+  onSubmit
+}) => {
+  if (!isOpen) return null
+
+  return (
+    <HabitFormDialog
+      key={habit?.id ?? 'new'}
+      habit={habit}
+      isSubmitting={isSubmitting}
+      submitError={submitError}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
   )
 }

@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import { IPC_CHANNELS } from '../../shared/ipc'
 import {
   CreateHabitInput,
+  HabitFrequency,
   ListHabitsOptions,
   LoginInput,
   RegisterInput,
@@ -38,6 +39,28 @@ function assertValidDate(date: string, label: string): void {
 function assertAuthenticated(): void {
   if (!isUserDatabaseOpen()) {
     throw new Error('Authentication required. Please log in first.')
+  }
+}
+
+function assertValidFrequency(frequency: HabitFrequency): void {
+  if (frequency.type === 'weekly_target') {
+    if (
+      !Number.isInteger(frequency.targetPerWeek) ||
+      frequency.targetPerWeek < 1 ||
+      frequency.targetPerWeek > 7
+    ) {
+      throw new Error('Weekly target must be an integer between 1 and 7')
+    }
+    return
+  }
+  if (frequency.type === 'specific_days') {
+    if (!Array.isArray(frequency.days) || frequency.days.length === 0) {
+      throw new Error('Specific days schedule requires at least one day')
+    }
+    return
+  }
+  if (frequency.type !== 'daily') {
+    throw new Error('Invalid habit frequency type')
   }
 }
 
@@ -86,6 +109,7 @@ export function registerIpcHandlers(): void {
       if (!input?.title?.trim()) {
         throw new Error('Habit title is required')
       }
+      assertValidFrequency(input.frequency)
       if (todayDate) {
         assertValidDate(todayDate, 'todayDate')
       }
@@ -102,6 +126,9 @@ export function registerIpcHandlers(): void {
       }
       if (input.title !== undefined && !input.title.trim()) {
         throw new Error('Habit title cannot be empty')
+      }
+      if (input.frequency !== undefined) {
+        assertValidFrequency(input.frequency)
       }
       if (todayDate) {
         assertValidDate(todayDate, 'todayDate')

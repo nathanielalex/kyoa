@@ -8,6 +8,7 @@ import {
   CheckIcon,
   HabitIcon,
   CalendarIcon,
+  EditIcon,
   TrashIcon
 } from '../components/Icons'
 import { Award, TrendingUp, Info, Calendar as CalendarLucide } from 'lucide-react'
@@ -17,6 +18,7 @@ import { MilestoneCard } from '../components/MilestoneCard'
 export interface HabitDetailPageProps {
   habits: Habit[]
   onHabitUpdated?: (habit: Habit) => void
+  onEditHabitRequest?: (habit: Habit) => void
   onDeleteHabitRequest?: (habit: Habit, onDeleted?: () => void) => void
 }
 
@@ -33,6 +35,15 @@ export interface DayData {
 
 // 5-level GitHub Mint color scale derived from shared INTENSITY_LEVELS
 const MINT_SCALE = INTENSITY_LEVELS.map((item) => item.color)
+
+const COLOR_BG_MAP: Record<Habit['color'], string> = {
+  sky: 'bg-[#8DB5F5]',
+  coral: 'bg-[#F36B4F]',
+  lilac: 'bg-[#C7B8F5]',
+  yellow: 'bg-[#FFD15C]',
+  mint: 'bg-[#65C18C]',
+  peach: 'bg-[#FDBA9B]'
+}
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_FULL_NAMES = [
@@ -165,6 +176,7 @@ function getMonthLabels(weeks: DayData[][]): Array<{ col: number; label: string 
 export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
   habits,
   onHabitUpdated,
+  onEditHabitRequest,
   onDeleteHabitRequest
 }) => {
   const { id } = useParams<{ id: string }>()
@@ -251,6 +263,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
     }
   }, [habitId, todayStr])
 
+  const habitUpdatedAt = habit?.updatedAt
   useEffect(() => {
     if (!habitId) {
       setMilestoneProgress(null)
@@ -282,7 +295,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
     return () => {
       isMounted = false
     }
-  }, [habitId, todayStr])
+  }, [habitId, habitUpdatedAt, todayStr])
 
   // Auto-scroll heatmap to the right on load or view change so today/current month is visible
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -524,6 +537,18 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
             <span>{habit.completedToday ? 'Today Done' : 'Check-in Today'}</span>
           </button>
 
+          {onEditHabitRequest && (
+            <button
+              type="button"
+              onClick={() => onEditHabitRequest(habit)}
+              aria-label="Edit habit"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] bg-white text-[#121212] text-xs font-bold shadow-[2px_2px_0px_#121212] hover:bg-[#FFD15C] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
+            >
+              <EditIcon className="w-3.5 h-3.5" />
+              <span>Edit</span>
+            </button>
+          )}
+
           {onDeleteHabitRequest && (
             <button
               type="button"
@@ -552,7 +577,11 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
       <div className="bg-white border-2 border-[#121212] rounded-3xl p-6 sm:p-8 shadow-[5px_5px_0px_#121212] mb-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b-2 border-[#121212]/10">
           <div className="flex items-center gap-3">
-            <div className="w-14 h-14 rounded-2xl border-2 border-[#121212] bg-[#FFD15C] flex items-center justify-center shadow-[2px_2px_0px_#121212] shrink-0">
+            <div
+              className={`w-14 h-14 rounded-2xl border-2 border-[#121212] ${
+                COLOR_BG_MAP[habit.color] || COLOR_BG_MAP.yellow
+              } flex items-center justify-center shadow-[2px_2px_0px_#121212] shrink-0`}
+            >
               <HabitIcon iconName={habit.iconName} className="w-7 h-7 text-[#121212]" />
             </div>
             <div>

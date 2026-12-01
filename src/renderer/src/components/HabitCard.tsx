@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   MoreDotsIcon,
   HabitIcon,
+  EditIcon,
   TrashIcon
 } from './Icons'
 
@@ -14,6 +15,7 @@ interface HabitCardProps {
   habit: Habit
   onSelect: (habit: Habit) => void
   onToggleComplete: (id: string, e: React.MouseEvent) => void
+  onEditRequest: (habit: Habit) => void
   onDeleteRequest: (habit: Habit) => void
 }
 
@@ -56,6 +58,7 @@ export const HabitCard: React.FC<HabitCardProps> = ({
   habit,
   onSelect,
   onToggleComplete,
+  onEditRequest,
   onDeleteRequest
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -218,6 +221,20 @@ export const HabitCard: React.FC<HabitCardProps> = ({
                   role="menu"
                   className="absolute right-0 top-full mt-2 w-44 bg-white border-2 border-[#121212] rounded-xl shadow-[3px_3px_0px_#121212] p-1 z-30"
                 >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setIsMenuOpen(false)
+                      onEditRequest(habit)
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-[#121212] hover:bg-[#FFD15C] transition-colors cursor-pointer text-left"
+                  >
+                    <EditIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span>Edit Habit</span>
+                  </button>
+                  <div className="my-1 border-t border-[#121212]/10" />
                   <button
                     type="button"
                     role="menuitem"

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { AuthResult, AuthUser, CreateHabitInput, Habit } from './types/habit'
+import { AuthResult, AuthUser, CreateHabitInput, Habit, UpdateHabitInput } from './types/habit'
 import { getLocalDateString } from './utils/schedule'
 import { Navbar } from './components/Navbar'
-import { AddHabitModal } from './components/AddHabitModal'
+import { HabitFormModal } from './components/HabitFormModal'
 import { DeleteHabitModal } from './components/DeleteHabitModal'
 import { SparkleIcon } from './components/Icons'
 import { HomePage, HabitDetailPage, MilestonesPage, LoginPage } from './pages'
@@ -15,7 +15,10 @@ export default function App(): React.JSX.Element {
 
   const [habits, setHabits] = useState<Habit[]>([])
   const [isLoading, setIsLoading] = useState(false)
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [isFormModalOpen, setIsFormModalOpen] = useState(false)
+  const [habitToEdit, setHabitToEdit] = useState<Habit | null>(null)
+  const [isSavingHabit, setIsSavingHabit] = useState(false)
+  const [formSubmitError, setFormSubmitError] = useState<string | null>(null)
   const [habitToDelete, setHabitToDelete] = useState<Habit | null>(null)
   const [isDeletingHabit, setIsDeletingHabit] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -96,7 +99,9 @@ export default function App(): React.JSX.Element {
   const handleAuthSuccess = useCallback(
     (result: AuthResult): void => {
       window.location.hash = '#/'
-      setIsAddModalOpen(false)
+      setIsFormModalOpen(false)
+      setHabitToEdit(null)
+      setFormSubmitError(null)
       setHabitToDelete(null)
       setDeleteError(null)
       onAfterDeleteRef.current = undefined
@@ -113,7 +118,9 @@ export default function App(): React.JSX.Element {
       window.location.hash = '#/'
       setCurrentUser(null)
       setHabits([])
-      setIsAddModalOpen(false)
+      setIsFormModalOpen(false)
+      setHabitToEdit(null)
+      setFormSubmitError(null)
       setHabitToDelete(null)
       setDeleteError(null)
       onAfterDeleteRef.current = undefined
@@ -150,18 +157,66 @@ export default function App(): React.JSX.Element {
     }
   }
 
-  // Add new habit
-  const handleAddHabit = async (input: CreateHabitInput): Promise<void> => {
-    try {
-      const today = getLocalDateString()
-      const created = await window.api.habits.create(input, today)
-      setHabits((prev) => [created, ...prev])
-      showToast(`Created "${created.title}" routine!`)
-    } catch (error) {
-      console.error('Failed to create habit:', error)
-      showToast('Failed to create habit.')
-    }
-  }
+  const handleOpenAddModal = useCallback((): void => {
+    setHabitToEdit(null)
+    setFormSubmitError(null)
+    setIsFormModalOpen(true)
+  }, [])
+
+  const handleOpenEditModal = useCallback((habit: Habit): void => {
+    setHabitToEdit(habit)
+    setFormSubmitError(null)
+    setIsFormModalOpen(true)
+  }, [])
+
+  const handleCloseFormModal = useCallback((): void => {
+    if (isSavingHabit) return
+    setIsFormModalOpen(false)
+    setHabitToEdit(null)
+    setFormSubmitError(null)
+  }, [isSavingHabit])
+
+  // Create or update a habit via IPC
+  const handleSaveHabit = useCallback(
+    async (input: CreateHabitInput, existingHabitId?: string): Promise<void> => {
+      setIsSavingHabit(true)
+      setFormSubmitError(null)
+      try {
+        const today = getLocalDateString()
+        if (existingHabitId) {
+          const updatePayload: UpdateHabitInput = {
+            title: input.title,
+            category: input.category,
+            frequency: input.frequency,
+            color: input.color,
+            iconName: input.iconName,
+            description: input.description ?? ''
+          }
+          const updated = await window.api.habits.update(existingHabitId, updatePayload, today)
+          handleHabitUpdated(updated)
+          setIsFormModalOpen(false)
+          setHabitToEdit(null)
+          showToast(`Updated "${updated.title}"!`)
+        } else {
+          const created = await window.api.habits.create(input, today)
+          setHabits((prev) => [created, ...prev])
+          setIsFormModalOpen(false)
+          setHabitToEdit(null)
+          showToast(`Created "${created.title}" routine!`)
+        }
+      } catch (error) {
+        console.error('Failed to save habit:', error)
+        setFormSubmitError(
+          existingHabitId
+            ? 'Could not save habit changes. Please try again.'
+            : 'Could not create habit. Please try again.'
+        )
+      } finally {
+        setIsSavingHabit(false)
+      }
+    },
+    [handleHabitUpdated, showToast]
+  )
 
   // Open delete confirmation modal
   const handleRequestDeleteHabit = useCallback((habit: Habit, onDeleted?: () => void): void => {
@@ -232,7 +287,7 @@ export default function App(): React.JSX.Element {
           {/* Header Navigation */}
           <Navbar
             user={currentUser}
-            onOpenAddModal={() => setIsAddModalOpen(true)}
+            onOpenAddModal={handleOpenAddModal}
             onLogout={() => void handleLogout()}
           />
 
@@ -249,7 +304,8 @@ export default function App(): React.JSX.Element {
                   <HomePage
                     habits={habits}
                     onToggleComplete={(id, e) => void handleToggleComplete(id, e)}
-                    onOpenAddModal={() => setIsAddModalOpen(true)}
+                    onOpenAddModal={handleOpenAddModal}
+                    onEditHabitRequest={handleOpenEditModal}
                     onDeleteHabitRequest={(habit) => handleRequestDeleteHabit(habit)}
                   />
                 }
@@ -260,6 +316,7 @@ export default function App(): React.JSX.Element {
                   <HabitDetailPage
                     habits={habits}
                     onHabitUpdated={handleHabitUpdated}
+                    onEditHabitRequest={handleOpenEditModal}
                     onDeleteHabitRequest={handleRequestDeleteHabit}
                   />
                 }
@@ -287,11 +344,14 @@ export default function App(): React.JSX.Element {
           </div>
         </footer>
 
-        {/* Interactive Add Habit Modal */}
-        <AddHabitModal
-          isOpen={isAddModalOpen}
-          onClose={() => setIsAddModalOpen(false)}
-          onAddHabit={(input) => void handleAddHabit(input)}
+        {/* Interactive Create / Edit Habit Modal */}
+        <HabitFormModal
+          isOpen={isFormModalOpen}
+          habit={habitToEdit}
+          isSubmitting={isSavingHabit}
+          submitError={formSubmitError}
+          onClose={handleCloseFormModal}
+          onSubmit={(input, existingHabitId) => void handleSaveHabit(input, existingHabitId)}
         />
 
         {/* Delete Habit Confirmation Modal */}
