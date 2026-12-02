@@ -1,12 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { AuthResult, AuthUser, CreateHabitInput, Habit, UpdateHabitInput } from './types/habit'
+import { DEFAULT_APP_SETTINGS, parseAppSettings } from '@shared/settings'
+import {
+  AppSettingKey,
+  AppSettings,
+  AuthResult,
+  AuthUser,
+  CreateHabitInput,
+  Habit,
+  UpdateHabitInput
+} from './types/habit'
 import { getLocalDateString } from './utils/schedule'
 import { Navbar } from './components/Navbar'
 import { HabitFormModal } from './components/HabitFormModal'
 import { DeleteHabitModal } from './components/DeleteHabitModal'
 import { SparkleIcon } from './components/Icons'
-import { HomePage, HabitDetailPage, MilestonesPage, LoginPage } from './pages'
+import { HomePage, HabitDetailPage, MilestonesPage, LoginPage, SettingsPage } from './pages'
 
 export default function App(): React.JSX.Element {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
@@ -15,6 +24,10 @@ export default function App(): React.JSX.Element {
 
   const [habits, setHabits] = useState<Habit[]>([])
   const [isLoading, setIsLoading] = useState(false)
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS)
+  const settingsRef = useRef<AppSettings>(DEFAULT_APP_SETTINGS)
+  const [isSettingsLoading, setIsSettingsLoading] = useState(false)
+  const [settingsError, setSettingsError] = useState<string | null>(null)
   const [isFormModalOpen, setIsFormModalOpen] = useState(false)
   const [habitToEdit, setHabitToEdit] = useState<Habit | null>(null)
   const [isSavingHabit, setIsSavingHabit] = useState(false)
@@ -59,18 +72,58 @@ export default function App(): React.JSX.Element {
     }
   }, [])
 
-  // Load persisted habits whenever the authenticated user changes
+  // Keep settingsRef synchronized with settings state
+  useEffect(() => {
+    settingsRef.current = settings
+  }, [settings])
+
+  // Load persisted habits and settings whenever the authenticated user changes
+  const loadSettings = useCallback(async (shouldIgnore?: () => boolean): Promise<void> => {
+    setIsSettingsLoading(true)
+    setSettingsError(null)
+    try {
+      const raw = await window.api.settings.getAll()
+      if (shouldIgnore?.()) return
+      const parsed = parseAppSettings(raw)
+      settingsRef.current = parsed
+      setSettings(parsed)
+    } catch (error) {
+      console.error('Failed to load settings:', error)
+      if (shouldIgnore?.()) return
+      setSettingsError('Could not load saved preferences. Using defaults for now.')
+    } finally {
+      if (!shouldIgnore?.()) {
+        setIsSettingsLoading(false)
+      }
+    }
+  }, [])
+
+  const reloadHabits = useCallback(async (): Promise<void> => {
+    try {
+      const today = getLocalDateString()
+      const loaded = await window.api.habits.list({ todayDate: today })
+      setHabits(loaded)
+    } catch (error) {
+      console.error('Failed to reload habits:', error)
+    }
+  }, [])
+
   useEffect(() => {
     if (!currentUser) {
       setHabits([])
       setIsLoading(false)
+      setSettings(DEFAULT_APP_SETTINGS)
+      settingsRef.current = DEFAULT_APP_SETTINGS
+      setIsSettingsLoading(false)
+      setSettingsError(null)
       return
     }
 
     let isMounted = true
     setIsLoading(true)
 
-    const loadHabits = async (): Promise<void> => {
+    const loadUserWorkspace = async (): Promise<void> => {
+      await loadSettings(() => !isMounted)
       try {
         const today = getLocalDateString()
         const loaded = await window.api.habits.list({ todayDate: today })
@@ -89,12 +142,12 @@ export default function App(): React.JSX.Element {
       }
     }
 
-    void loadHabits()
+    void loadUserWorkspace()
 
     return () => {
       isMounted = false
     }
-  }, [currentUser, showToast])
+  }, [currentUser, loadSettings, showToast])
 
   const handleAuthSuccess = useCallback(
     (result: AuthResult): void => {
@@ -118,6 +171,10 @@ export default function App(): React.JSX.Element {
       window.location.hash = '#/'
       setCurrentUser(null)
       setHabits([])
+      setSettings(DEFAULT_APP_SETTINGS)
+      settingsRef.current = DEFAULT_APP_SETTINGS
+      setIsSettingsLoading(false)
+      setSettingsError(null)
       setIsFormModalOpen(false)
       setHabitToEdit(null)
       setFormSubmitError(null)
@@ -131,6 +188,59 @@ export default function App(): React.JSX.Element {
       showToast('Failed to sign out.')
     }
   }, [showToast])
+
+  const handleUpdateSetting = useCallback(
+    async <K extends AppSettingKey>(key: K, value: AppSettings[K]): Promise<boolean> => {
+      const prevValue = settingsRef.current[key]
+      const optimisticNext = { ...settingsRef.current, [key]: value }
+      settingsRef.current = optimisticNext
+      setSettings(optimisticNext)
+
+      try {
+        await window.api.settings.set(key, value)
+        if (key === 'weekStartDay') {
+          await reloadHabits()
+        }
+        return true
+      } catch (error) {
+        console.error(`Failed to update setting "${key}":`, error)
+        const rolledBack = { ...settingsRef.current, [key]: prevValue }
+        settingsRef.current = rolledBack
+        setSettings(rolledBack)
+        showToast('Could not save preference. Please try again.')
+        return false
+      }
+    },
+    [reloadHabits, showToast]
+  )
+
+  const handleResetSettings = useCallback(async (): Promise<boolean> => {
+    const prevWeekStart = settingsRef.current.weekStartDay
+    try {
+      await window.api.settings.reset()
+      const defaults = { ...DEFAULT_APP_SETTINGS }
+      settingsRef.current = defaults
+      setSettings(defaults)
+      setSettingsError(null)
+      if (prevWeekStart !== defaults.weekStartDay) {
+        await reloadHabits()
+      }
+      showToast('Preferences reset to defaults.')
+      return true
+    } catch (error) {
+      console.error('Failed to reset settings:', error)
+      showToast('Could not reset preferences. Please try again.')
+      return false
+    }
+  }, [reloadHabits, showToast])
+
+  const handleUserUpdated = useCallback(
+    (updatedUser: AuthUser): void => {
+      setCurrentUser(updatedUser)
+      showToast(`Profile updated for ${updatedUser.displayName}!`)
+    },
+    [showToast]
+  )
 
   // Sync a single updated habit into state
   const handleHabitUpdated = useCallback((updatedHabit: Habit): void => {
@@ -148,7 +258,7 @@ export default function App(): React.JSX.Element {
       )
       handleHabitUpdated(updatedHabit)
 
-      if (completedToday) {
+      if (completedToday && settingsRef.current.showCompletionToasts) {
         showToast(`Awesome! "${updatedHabit.title}" completed for today!`)
       }
     } catch (error) {
@@ -303,6 +413,7 @@ export default function App(): React.JSX.Element {
                 element={
                   <HomePage
                     habits={habits}
+                    settings={settings}
                     onToggleComplete={(id, e) => void handleToggleComplete(id, e)}
                     onOpenAddModal={handleOpenAddModal}
                     onEditHabitRequest={handleOpenEditModal}
@@ -315,6 +426,7 @@ export default function App(): React.JSX.Element {
                 element={
                   <HabitDetailPage
                     habits={habits}
+                    settings={settings}
                     onHabitUpdated={handleHabitUpdated}
                     onEditHabitRequest={handleOpenEditModal}
                     onDeleteHabitRequest={handleRequestDeleteHabit}
@@ -324,6 +436,22 @@ export default function App(): React.JSX.Element {
               <Route
                 path="/habits/:id/milestones"
                 element={<MilestonesPage habits={habits} />}
+              />
+              <Route
+                path="/settings"
+                element={
+                  <SettingsPage
+                    user={currentUser}
+                    settings={settings}
+                    isLoading={isSettingsLoading}
+                    loadError={settingsError}
+                    onRetryLoad={() => void loadSettings()}
+                    onUpdateSetting={handleUpdateSetting}
+                    onResetSettings={handleResetSettings}
+                    onUserUpdated={handleUserUpdated}
+                    onLogout={() => void handleLogout()}
+                  />
+                }
               />
               {/* Catch-all unknown routes: redirect to Home */}
               <Route path="*" element={<Navigate to="/" replace />} />

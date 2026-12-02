@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Habit } from '../types/habit'
+import { HEATMAP_THEMES } from '@shared/settings'
+import { Habit, HeatmapTheme, WeekStartDay } from '../types/habit'
 import { getWeeklyTarget } from '../utils/schedule'
 import {
   FlameIcon,
@@ -13,6 +14,9 @@ import {
 
 interface HabitCardProps {
   habit: Habit
+  weekStartDay?: WeekStartDay
+  showWeeklyDots?: boolean
+  heatmapTheme?: HeatmapTheme
   onSelect: (habit: Habit) => void
   onToggleComplete: (id: string, e: React.MouseEvent) => void
   onEditRequest: (habit: Habit) => void
@@ -52,10 +56,14 @@ const COLOR_MAP: Record<Habit['color'], { bg: string; border: string; badge: str
   }
 }
 
-const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+const MONDAY_DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+const SUNDAY_DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
 export const HabitCard: React.FC<HabitCardProps> = ({
   habit,
+  weekStartDay = 'monday',
+  showWeeklyDots = true,
+  heatmapTheme = 'mint',
   onSelect,
   onToggleComplete,
   onEditRequest,
@@ -88,6 +96,8 @@ export const HabitCard: React.FC<HabitCardProps> = ({
   }, [isMenuOpen])
 
   const colorTheme = COLOR_MAP[habit.color] || COLOR_MAP.yellow
+  const dayLabels = weekStartDay === 'sunday' ? SUNDAY_DAY_LABELS : MONDAY_DAY_LABELS
+  const dotAccentColor = HEATMAP_THEMES[heatmapTheme].accent
   const weeklyTarget = getWeeklyTarget(habit)
   const weeklyDone = habit.last7Days.filter(Boolean).length
   const weeklyMet = weeklyTarget !== null && weeklyDone >= weeklyTarget
@@ -153,21 +163,24 @@ export const HabitCard: React.FC<HabitCardProps> = ({
               )}
 
               {/* Weekly Micro-Heatmap dots */}
-              <div className="hidden sm:flex items-center gap-1 bg-[#F8F5EC] px-2 py-1 rounded-lg border border-[#121212]/30">
-                {habit.last7Days.map((done, idx) => (
-                  <div
-                    key={idx}
-                    title={`${DAY_LABELS[idx]}: ${done ? 'Completed' : 'Missed'}`}
-                    className={`w-3.5 h-3.5 rounded-sm flex items-center justify-center text-[8px] font-bold border ${
-                      done
-                        ? 'bg-[#65C18C] border-[#121212] text-black'
-                        : 'bg-[#EFE8DC] border-[#121212]/20 text-[#8F8F99]'
-                    }`}
-                  >
-                    {DAY_LABELS[idx]}
-                  </div>
-                ))}
-              </div>
+              {showWeeklyDots && (
+                <div className="hidden sm:flex items-center gap-1 bg-[#F8F5EC] px-2 py-1 rounded-lg border border-[#121212]/30">
+                  {habit.last7Days.map((done, idx) => (
+                    <div
+                      key={idx}
+                      title={`${dayLabels[idx]}: ${done ? 'Completed' : 'Missed'}`}
+                      style={done ? { backgroundColor: dotAccentColor } : undefined}
+                      className={`w-3.5 h-3.5 rounded-sm flex items-center justify-center text-[8px] font-bold border ${
+                        done
+                          ? 'border-[#121212] text-black'
+                          : 'bg-[#EFE8DC] border-[#121212]/20 text-[#8F8F99]'
+                      }`}
+                    >
+                      {dayLabels[idx]}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

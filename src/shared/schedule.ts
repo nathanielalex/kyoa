@@ -1,3 +1,4 @@
+import type { WeekStartDay } from './settings'
 import { DayOfWeek, Habit, HabitFrequency } from './types'
 
 export const DAYS_OF_WEEK: Array<{ key: DayOfWeek; short: string; jsDay: number }> = [
@@ -109,19 +110,22 @@ export function addDaysToDateString(dateStr: string, deltaDays: number): string 
 }
 
 /**
- * Returns the 7 YYYY-MM-DD strings (Monday to Sunday) for the week containing `referenceDateStr`.
+ * Returns the 7 YYYY-MM-DD strings for the week containing `referenceDateStr`.
  */
-export function getCurrentWeekDateStrings(referenceDateStr: string): string[] {
+export function getCurrentWeekDateStrings(
+  referenceDateStr: string,
+  weekStartDay: WeekStartDay = 'monday'
+): string[] {
   const ref = parseDateStringUTC(referenceDateStr)
   const jsDay = ref.getUTCDay() // 0=Sun, 1=Mon, ..., 6=Sat
-  const offsetFromMonday = jsDay === 0 ? -6 : 1 - jsDay
-  const monday = new Date(ref)
-  monday.setUTCDate(ref.getUTCDate() + offsetFromMonday)
+  const offsetFromStart = weekStartDay === 'sunday' ? -jsDay : jsDay === 0 ? -6 : 1 - jsDay
+  const weekStart = new Date(ref)
+  weekStart.setUTCDate(ref.getUTCDate() + offsetFromStart)
 
   const week: string[] = []
   for (let i = 0; i < 7; i++) {
-    const d = new Date(monday)
-    d.setUTCDate(monday.getUTCDate() + i)
+    const d = new Date(weekStart)
+    d.setUTCDate(weekStart.getUTCDate() + i)
     week.push(formatDateStringUTC(d))
   }
   return week

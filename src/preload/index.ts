@@ -2,12 +2,14 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { IPC_CHANNELS } from '../shared/ipc'
 import {
+  ChangePasswordInput,
   CreateHabitInput,
   KyoaApi,
   ListHabitsOptions,
   LoginInput,
   RegisterInput,
   UpdateHabitInput,
+  UpdateProfileInput,
   UpsertCompletionInput
 } from '../shared/types'
 
@@ -17,7 +19,11 @@ const api: KyoaApi = {
     getSession: () => ipcRenderer.invoke(IPC_CHANNELS.AUTH_GET_SESSION),
     register: (input: RegisterInput) => ipcRenderer.invoke(IPC_CHANNELS.AUTH_REGISTER, input),
     login: (input: LoginInput) => ipcRenderer.invoke(IPC_CHANNELS.AUTH_LOGIN, input),
-    logout: () => ipcRenderer.invoke(IPC_CHANNELS.AUTH_LOGOUT)
+    logout: () => ipcRenderer.invoke(IPC_CHANNELS.AUTH_LOGOUT),
+    updateProfile: (input: UpdateProfileInput) =>
+      ipcRenderer.invoke(IPC_CHANNELS.AUTH_UPDATE_PROFILE, input),
+    changePassword: (input: ChangePasswordInput) =>
+      ipcRenderer.invoke(IPC_CHANNELS.AUTH_CHANGE_PASSWORD, input)
   },
   habits: {
     list: (options?: ListHabitsOptions) => ipcRenderer.invoke(IPC_CHANNELS.HABITS_LIST, options),
@@ -52,7 +58,8 @@ const api: KyoaApi = {
       ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET, key) as Promise<T | null>,
     set: (key: string, value: unknown) =>
       ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET, key, value),
-    getAll: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_ALL)
+    getAll: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET_ALL),
+    reset: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_RESET)
   }
 }
 

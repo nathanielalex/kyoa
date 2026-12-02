@@ -4,7 +4,7 @@ import {
   getCurrentWeekDateStrings,
   parseDateStringUTC
 } from '../../shared/schedule'
-import { HabitFrequency } from '../../shared/types'
+import { HabitFrequency, WeekStartDay } from '../../shared/types'
 
 export interface ComputedHabitStats {
   streak: number
@@ -33,10 +33,11 @@ function getScheduledDaySet(frequency: HabitFrequency): Set<number> | null {
 export function computeHabitStats(
   frequency: HabitFrequency,
   completedDates: Set<string>,
-  todayStr: string
+  todayStr: string,
+  weekStartDay: WeekStartDay = 'monday'
 ): ComputedHabitStats {
   const completedToday = completedDates.has(todayStr)
-  const currentWeekDates = getCurrentWeekDateStrings(todayStr)
+  const currentWeekDates = getCurrentWeekDateStrings(todayStr, weekStartDay)
   const last7Days = currentWeekDates.map((d) => completedDates.has(d))
 
   // Filter out future dates when computing historical/current streaks

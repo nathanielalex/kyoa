@@ -38,6 +38,12 @@ import {
   Database,
   Trash2,
   Pencil,
+  Settings,
+  SlidersHorizontal,
+  Palette,
+  RotateCcw,
+  KeyRound,
+  CheckCircle2,
   LucideProps
 } from 'lucide-react'
 
@@ -99,7 +105,13 @@ export {
   ShieldCheck,
   Database,
   Trash2,
-  Pencil
+  Pencil,
+  Settings,
+  SlidersHorizontal,
+  Palette,
+  RotateCcw,
+  KeyRound,
+  CheckCircle2
 }
 
 // Map habit icon keys to Lucide icon components

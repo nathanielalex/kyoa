@@ -10,6 +10,7 @@ import {
 import { getDatabase } from './connection'
 import { getHabitById } from './habitRepository'
 import { syncHabitMilestones } from './milestoneRepository'
+import { getTypedAppSettings } from './settingsRepository'
 
 interface CompletionRow {
   completed_date: string
@@ -113,8 +114,9 @@ export function toggleTodayCompletion(
     .get(habitId, todayDate) as { level: CompletionLevel; note: string } | undefined
 
   const isCurrentlyDone = existing !== undefined && existing.level > 0
-  const nextLevel: CompletionLevel = isCurrentlyDone ? 0 : 3
-  const nextCount = isCurrentlyDone ? 0 : 1
+  const { quickCheckInLevel } = getTypedAppSettings(db)
+  const nextLevel: CompletionLevel = isCurrentlyDone ? 0 : quickCheckInLevel
+  const nextCount = isCurrentlyDone ? 0 : quickCheckInLevel >= 3 ? 2 : 1
 
   const { habit } = upsertCompletion(
     {

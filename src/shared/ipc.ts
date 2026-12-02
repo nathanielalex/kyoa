@@ -3,6 +3,8 @@ export const IPC_CHANNELS = {
   AUTH_REGISTER: 'auth:register',
   AUTH_LOGIN: 'auth:login',
   AUTH_LOGOUT: 'auth:logout',
+  AUTH_UPDATE_PROFILE: 'auth:updateProfile',
+  AUTH_CHANGE_PASSWORD: 'auth:changePassword',
   HABITS_LIST: 'habits:list',
   HABITS_GET_BY_ID: 'habits:getById',
   HABITS_CREATE: 'habits:create',
@@ -16,5 +18,6 @@ export const IPC_CHANNELS = {
   STATS_GET_HERO_SUMMARY: 'stats:getHeroSummary',
   SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
-  SETTINGS_GET_ALL: 'settings:getAll'
+  SETTINGS_GET_ALL: 'settings:getAll',
+  SETTINGS_RESET: 'settings:reset'
 } as const

@@ -9,9 +9,11 @@ import {
   HabitFrequency,
   ListHabitsOptions,
   StoredHabitCategory,
-  UpdateHabitInput
+  UpdateHabitInput,
+  WeekStartDay
 } from '../../shared/types'
 import { getDatabase } from './connection'
+import { getTypedAppSettings } from './settingsRepository'
 import { computeHabitStats } from './stats'
 
 export interface HabitRow {
@@ -95,9 +97,14 @@ function frequencyToColumns(frequency: HabitFrequency): {
   }
 }
 
-function hydrateHabit(row: HabitRow, completedDates: Set<string>, todayDate: string): Habit {
+function hydrateHabit(
+  row: HabitRow,
+  completedDates: Set<string>,
+  todayDate: string,
+  weekStartDay: WeekStartDay = 'monday'
+): Habit {
   const frequency = rowToFrequency(row)
-  const stats = computeHabitStats(frequency, completedDates, todayDate)
+  const stats = computeHabitStats(frequency, completedDates, todayDate, weekStartDay)
 
   return {
     id: row.id,
@@ -176,8 +183,11 @@ export function listHabits(
     db,
     rows.map((r) => r.id)
   )
+  const { weekStartDay } = getTypedAppSettings(db)
 
-  return rows.map((row) => hydrateHabit(row, datesByHabit.get(row.id) ?? new Set(), todayDate))
+  return rows.map((row) =>
+    hydrateHabit(row, datesByHabit.get(row.id) ?? new Set(), todayDate, weekStartDay)
+  )
 }
 
 export function getHabitById(
@@ -191,7 +201,8 @@ export function getHabitById(
   }
 
   const datesByHabit = getCompletionDatesByHabitIds(db, [row.id])
-  return hydrateHabit(row, datesByHabit.get(row.id) ?? new Set(), todayDate)
+  const { weekStartDay } = getTypedAppSettings(db)
+  return hydrateHabit(row, datesByHabit.get(row.id) ?? new Set(), todayDate, weekStartDay)
 }
 
 export function createHabit(

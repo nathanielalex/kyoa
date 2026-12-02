@@ -1,15 +1,25 @@
 import { ipcMain } from 'electron'
 import { IPC_CHANNELS } from '../../shared/ipc'
+import { validateSettingValue } from '../../shared/settings'
 import {
+  ChangePasswordInput,
   CreateHabitInput,
   HabitFrequency,
   ListHabitsOptions,
   LoginInput,
   RegisterInput,
   UpdateHabitInput,
+  UpdateProfileInput,
   UpsertCompletionInput
 } from '../../shared/types'
-import { getSessionState, loginUser, logoutUser, registerUser } from '../auth/authService'
+import {
+  changeUserPassword,
+  getSessionState,
+  loginUser,
+  logoutUser,
+  registerUser,
+  updateUserProfile
+} from '../auth/authService'
 import {
   listCompletionsByHabit,
   toggleTodayCompletion,
@@ -25,7 +35,12 @@ import {
   updateHabit
 } from '../db/habitRepository'
 import { getHabitMilestoneProgress } from '../db/milestoneRepository'
-import { getAllSettings, getSetting, setSetting } from '../db/settingsRepository'
+import {
+  getAllSettings,
+  getSetting,
+  resetAllSettings,
+  setSetting
+} from '../db/settingsRepository'
 import { getHeroStatsSummary } from '../db/statsRepository'
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
@@ -80,6 +95,16 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.AUTH_LOGOUT, () => {
     logoutUser()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.AUTH_UPDATE_PROFILE, (_event, input: UpdateProfileInput) => {
+    assertAuthenticated()
+    return updateUserProfile(input)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.AUTH_CHANGE_PASSWORD, (_event, input: ChangePasswordInput) => {
+    assertAuthenticated()
+    changeUserPassword(input)
   })
 
   // Habits
@@ -243,11 +268,17 @@ export function registerIpcHandlers(): void {
     if (!key || typeof key !== 'string') {
       throw new Error('Setting key is required')
     }
+    validateSettingValue(key, value)
     setSetting(key, value)
   })
 
   ipcMain.handle(IPC_CHANNELS.SETTINGS_GET_ALL, () => {
     assertAuthenticated()
     return getAllSettings()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_RESET, () => {
+    assertAuthenticated()
+    resetAllSettings()
   })
 }

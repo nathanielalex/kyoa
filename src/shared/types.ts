@@ -1,6 +1,22 @@
 import type { MilestoneDefinition, MilestoneTier } from './milestones'
+import type {
+  AppSettingKey,
+  AppSettings,
+  DefaultHeatmapView,
+  HeatmapTheme,
+  QuickCheckInLevel,
+  WeekStartDay
+} from './settings'
 
 export type { MilestoneDefinition, MilestoneTier }
+export type {
+  AppSettingKey,
+  AppSettings,
+  DefaultHeatmapView,
+  HeatmapTheme,
+  QuickCheckInLevel,
+  WeekStartDay
+}
 
 export type HabitCategory = 'All' | 'Fitness' | 'Coding' | 'Mindfulness' | 'Productivity' | 'Daily'
 
@@ -98,6 +114,15 @@ export interface AuthResult {
   user: AuthUser
 }
 
+export interface UpdateProfileInput {
+  displayName: string
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string
+  newPassword: string
+}
+
 export interface HabitMilestoneItem extends MilestoneDefinition {
   achieved: boolean
   achievedAt?: string
@@ -150,6 +175,8 @@ export interface KyoaApi {
     register: (input: RegisterInput) => Promise<AuthResult>
     login: (input: LoginInput) => Promise<AuthResult>
     logout: () => Promise<void>
+    updateProfile: (input: UpdateProfileInput) => Promise<AuthUser>
+    changePassword: (input: ChangePasswordInput) => Promise<void>
   }
   habits: {
     list: (options?: ListHabitsOptions) => Promise<Habit[]>
@@ -191,5 +218,6 @@ export interface KyoaApi {
     get: <T = unknown>(key: string) => Promise<T | null>
     set: (key: string, value: unknown) => Promise<void>
     getAll: () => Promise<Record<string, unknown>>
+    reset: () => Promise<void>
   }
 }

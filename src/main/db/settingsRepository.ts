@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3'
+import { AppSettings, parseAppSettings } from '../../shared/settings'
 import { getDatabase } from './connection'
 
 export function getSetting<T = unknown>(
@@ -54,4 +55,12 @@ export function getAllSettings(
     }
   }
   return result
+}
+
+export function getTypedAppSettings(db: Database.Database = getDatabase()): AppSettings {
+  return parseAppSettings(getAllSettings(db))
+}
+
+export function resetAllSettings(db: Database.Database = getDatabase()): void {
+  db.prepare('DELETE FROM app_settings').run()
 }

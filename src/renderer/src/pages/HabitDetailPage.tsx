@@ -1,6 +1,14 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { CompletionLevel, DayCompletion, Habit, HabitMilestoneProgress } from '../types/habit'
+import { HEATMAP_THEMES } from '@shared/settings'
+import {
+  AppSettings,
+  CompletionLevel,
+  DayCompletion,
+  Habit,
+  HabitMilestoneProgress,
+  WeekStartDay
+} from '../types/habit'
 import { formatDateStringUTC, getLocalDateString, parseDateStringUTC } from '../utils/schedule'
 import {
   ArrowLeftIcon,
@@ -17,6 +25,7 @@ import { MilestoneCard } from '../components/MilestoneCard'
 
 export interface HabitDetailPageProps {
   habits: Habit[]
+  settings: AppSettings
   onHabitUpdated?: (habit: Habit) => void
   onEditHabitRequest?: (habit: Habit) => void
   onDeleteHabitRequest?: (habit: Habit, onDeleted?: () => void) => void
@@ -32,9 +41,6 @@ export interface DayData {
   isToday: boolean
   isFuture: boolean
 }
-
-// 5-level GitHub Mint color scale derived from shared INTENSITY_LEVELS
-const MINT_SCALE = INTENSITY_LEVELS.map((item) => item.color)
 
 const COLOR_BG_MAP: Record<Habit['color'], string> = {
   sky: 'bg-[#8DB5F5]',
@@ -80,24 +86,29 @@ function formatDateFull(dateStr: string): string {
   return `${dayName}, ${monthName} ${d}, ${y}`
 }
 
-// Build weeks columns (7 days per column, Sun to Sat)
+function getDayOffsetInWeek(jsDay: number, weekStartDay: WeekStartDay): number {
+  return weekStartDay === 'monday' ? (jsDay + 6) % 7 : jsDay
+}
+
+// Build weeks columns (7 days per column)
 function buildCalendarWeeks(
   viewMode: HeatmapViewMode,
   todayStr: string,
-  currentYear: number
+  currentYear: number,
+  weekStartDay: WeekStartDay = 'monday'
 ): DayData[][] {
   const today = parseDateStringUTC(todayStr)
 
   if (viewMode === 'last12Months') {
-    const dayOfWeek = today.getUTCDay()
-    const endSaturday = new Date(today)
-    endSaturday.setUTCDate(today.getUTCDate() + (6 - dayOfWeek))
+    const dayOffset = getDayOffsetInWeek(today.getUTCDay(), weekStartDay)
+    const endOfWeek = new Date(today)
+    endOfWeek.setUTCDate(today.getUTCDate() + (6 - dayOffset))
 
-    const startSunday = new Date(endSaturday)
-    startSunday.setUTCDate(endSaturday.getUTCDate() - (52 * 7 - 1))
+    const startOfRange = new Date(endOfWeek)
+    startOfRange.setUTCDate(endOfWeek.getUTCDate() - (52 * 7 - 1))
 
     const weeks: DayData[][] = []
-    const cur = new Date(startSunday)
+    const cur = new Date(startOfRange)
     for (let w = 0; w < 52; w++) {
       const week: DayData[] = []
       for (let d = 0; d < 7; d++) {
@@ -121,15 +132,17 @@ function buildCalendarWeeks(
   const jan1 = new Date(Date.UTC(targetYear, 0, 1))
   const dec31 = new Date(Date.UTC(targetYear, 11, 31))
 
-  const startSunday = new Date(jan1)
-  startSunday.setUTCDate(jan1.getUTCDate() - jan1.getUTCDay())
+  const startOfWeek = new Date(jan1)
+  startOfWeek.setUTCDate(jan1.getUTCDate() - getDayOffsetInWeek(jan1.getUTCDay(), weekStartDay))
 
-  const endSaturday = new Date(dec31)
-  endSaturday.setUTCDate(dec31.getUTCDate() + (6 - dec31.getUTCDay()))
+  const endOfWeek = new Date(dec31)
+  endOfWeek.setUTCDate(
+    dec31.getUTCDate() + (6 - getDayOffsetInWeek(dec31.getUTCDay(), weekStartDay))
+  )
 
   const weeks: DayData[][] = []
-  const cur = new Date(startSunday)
-  while (cur <= endSaturday) {
+  const cur = new Date(startOfWeek)
+  while (cur <= endOfWeek) {
     const week: DayData[] = []
     for (let d = 0; d < 7; d++) {
       const dateStr = formatDateStringUTC(cur)
@@ -175,6 +188,7 @@ function getMonthLabels(weeks: DayData[][]): Array<{ col: number; label: string 
 
 export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
   habits,
+  settings,
   onHabitUpdated,
   onEditHabitRequest,
   onDeleteHabitRequest
@@ -183,11 +197,17 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
   const navigate = useNavigate()
   const habit = habits.find((h) => h.id === id)
 
+  const themeDef = HEATMAP_THEMES[settings.heatmapTheme]
+  const heatmapScale = themeDef.scale
+
   const todayStr = useMemo(() => getLocalDateString(), [])
   const currentYear = useMemo(() => Number.parseInt(todayStr.slice(0, 4), 10), [todayStr])
   const previousYear = currentYear - 1
 
-  const [viewMode, setViewMode] = useState<HeatmapViewMode>('currentYear')
+  const [viewMode, setViewMode] = useState<HeatmapViewMode>(settings.defaultHeatmapView)
+  useEffect(() => {
+    setViewMode(settings.defaultHeatmapView)
+  }, [settings.defaultHeatmapView])
   const [selectedDateStr, setSelectedDateStr] = useState<string>(todayStr)
   const [hoveredDay, setHoveredDay] = useState<{
     day: DayData
@@ -209,8 +229,15 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
 
   // Generate calendar weeks
   const weeks = useMemo(
-    () => buildCalendarWeeks(viewMode, todayStr, currentYear),
-    [viewMode, todayStr, currentYear]
+    () => buildCalendarWeeks(viewMode, todayStr, currentYear, settings.weekStartDay),
+    [viewMode, todayStr, currentYear, settings.weekStartDay]
+  )
+  const gutterDayLabels = useMemo(
+    () =>
+      settings.weekStartDay === 'sunday'
+        ? ['', 'Mon', '', 'Wed', '', 'Fri', '']
+        : ['Mon', '', 'Wed', '', 'Fri', '', ''],
+    [settings.weekStartDay]
   )
   const monthLabels = useMemo(() => getMonthLabels(weeks), [weeks])
   const monthLabelMap = useMemo(() => {
@@ -462,14 +489,16 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
     void persistDayCompletion(dateStr, level, meta.count, nextNote)
   }
 
-  // Toggle selected day between completed and uncompleted
+  // Toggle selected day between completed and uncompleted using quickCheckInLevel setting
   const handleToggleDayStatus = (dateStr: string): void => {
     if (!habit || isSavingDay) return
     const current = completions[dateStr] || { level: 0, count: 0 }
     const isNowDone = current.level === 0
-    const nextLevel: CompletionLevel = isNowDone ? 3 : 0
-    const nextCount = isNowDone ? 1 : 0
-    const note = isNowDone ? 'Routine completed!' : ''
+    const targetLevel = settings.quickCheckInLevel
+    const meta = INTENSITY_LEVELS[targetLevel]
+    const nextLevel: CompletionLevel = isNowDone ? targetLevel : 0
+    const nextCount = isNowDone ? meta.count : 0
+    const note = isNowDone ? meta.defaultNote : ''
 
     void persistDayCompletion(dateStr, nextLevel, nextCount, note)
   }
@@ -651,7 +680,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b-2 border-[#121212]/10">
           <div>
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg border-2 border-[#121212] bg-[#65C18C] flex items-center justify-center shadow-[1.5px_1.5px_0px_#121212]">
+              <div className="w-7 h-7 rounded-lg border-2 border-[#121212] flex items-center justify-center shadow-[1.5px_1.5px_0px_#121212]" style={{ backgroundColor: themeDef.accent }}>
                 <CalendarLucide className="w-4 h-4 text-[#121212]" />
               </div>
               <h2 className="text-lg sm:text-xl font-black font-display text-[#121212]">
@@ -713,27 +742,16 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
             <div className="inline-flex gap-2 min-w-max items-start">
               {/* Left Day of Week Labels Gutter */}
               <div className="flex flex-col gap-[3px] pr-1.5 shrink-0 pt-6">
-                <div className="h-[14px] text-[10px] font-bold text-[#8F8F99] leading-none flex items-center">
-                  {/* Sun empty */}
-                </div>
-                <div className="h-[14px] text-[10px] font-bold text-[#5C5C66] leading-none flex items-center">
-                  Mon
-                </div>
-                <div className="h-[14px] text-[10px] font-bold text-[#8F8F99] leading-none flex items-center">
-                  {/* Tue empty */}
-                </div>
-                <div className="h-[14px] text-[10px] font-bold text-[#5C5C66] leading-none flex items-center">
-                  Wed
-                </div>
-                <div className="h-[14px] text-[10px] font-bold text-[#8F8F99] leading-none flex items-center">
-                  {/* Thu empty */}
-                </div>
-                <div className="h-[14px] text-[10px] font-bold text-[#5C5C66] leading-none flex items-center">
-                  Fri
-                </div>
-                <div className="h-[14px] text-[10px] font-bold text-[#8F8F99] leading-none flex items-center">
-                  {/* Sat empty */}
-                </div>
+                {gutterDayLabels.map((label, idx) => (
+                  <div
+                    key={idx}
+                    className={`h-[14px] text-[10px] font-bold leading-none flex items-center ${
+                      label ? 'text-[#5C5C66]' : 'text-[#8F8F99]'
+                    }`}
+                  >
+                    {label}
+                  </div>
+                ))}
               </div>
 
               {/* 52/53 Week Columns */}
@@ -761,7 +779,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
 
                         const entry = completions[day.dateStr] || { level: 0, count: 0 }
                         const isSelected = day.dateStr === selectedDateStr
-                        const cellColor = day.isFuture ? '#F8F5EC' : MINT_SCALE[entry.level]
+                        const cellColor = day.isFuture ? '#F8F5EC' : heatmapScale[entry.level]
 
                         return (
                           <button
@@ -814,7 +832,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
                   style={{
                     backgroundColor: hoveredDay.day.isFuture
                       ? '#EFE8DC'
-                      : MINT_SCALE[hoveredDay.entry.level]
+                      : heatmapScale[hoveredDay.entry.level]
                   }}
                 />
                 <span className="text-[#FFD15C]">
@@ -851,7 +869,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
           <div className="flex items-center gap-2 self-end sm:self-auto">
             <span className="text-xs font-bold text-[#5C5C66]">Less</span>
             <div className="flex items-center gap-1">
-              {MINT_SCALE.map((color, idx) => (
+              {heatmapScale.map((color, idx) => (
                 <div
                   key={idx}
                   title={`Level ${idx}: ${getLevelLabel(idx)}`}
@@ -891,7 +909,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
               <div className="flex items-center gap-2 mt-2">
                 <span
                   className="w-3 h-3 rounded-sm border border-[#121212]"
-                  style={{ backgroundColor: MINT_SCALE[selectedEntry.level] }}
+                  style={{ backgroundColor: heatmapScale[selectedEntry.level] }}
                 />
                 <span className="text-xs font-bold text-[#121212]">
                   {getLevelLabel(selectedEntry.level)}
@@ -918,6 +936,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
                   value={selectedEntry.level}
                   onChange={(level) => handleSetDayLevel(selectedDateStr, level)}
                   disabled={isSavingDay}
+                  heatmapTheme={settings.heatmapTheme}
                 />
               </div>
             ) : (
@@ -972,13 +991,17 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
                     {m.completed}
                   </span>
                   <div
-                    style={{ height: `${heightPct}%` }}
-                    className={`w-full rounded-t-md border-2 border-[#121212] transition-all group-hover:scale-105 ${isPeak
-                      ? 'bg-[#FFD15C] shadow-[1px_1px_0px_#121212]'
-                      : m.completed > 0
-                        ? 'bg-[#65C18C]'
-                        : 'bg-[#EFE8DC]'
-                      }`}
+                    style={{
+                      height: `${heightPct}%`,
+                      backgroundColor: isPeak
+                        ? '#FFD15C'
+                        : m.completed > 0
+                          ? themeDef.accent
+                          : '#EFE8DC'
+                    }}
+                    className={`w-full rounded-t-md border-2 border-[#121212] transition-all group-hover:scale-105 ${
+                      isPeak ? 'shadow-[1px_1px_0px_#121212]' : ''
+                    }`}
                   />
                   <span className="text-[10px] font-bold text-[#5C5C66] mt-1.5">{m.name}</span>
                 </div>

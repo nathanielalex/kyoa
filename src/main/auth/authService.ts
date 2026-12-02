@@ -2,7 +2,15 @@ import Database from 'better-sqlite3'
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'crypto'
 import { app } from 'electron'
 import { basename, join } from 'path'
-import { AuthResult, AuthSessionState, AuthUser, LoginInput, RegisterInput } from '../../shared/types'
+import {
+  AuthResult,
+  AuthSessionState,
+  AuthUser,
+  ChangePasswordInput,
+  LoginInput,
+  RegisterInput,
+  UpdateProfileInput
+} from '../../shared/types'
 import { getAuthDatabase } from '../db/authConnection'
 import { closeDatabase, isUserDatabaseOpen, openUserDatabase } from '../db/connection'
 
@@ -235,4 +243,76 @@ export function logoutUser(authDb: Database.Database = getAuthDatabase()): void 
   clearSession(authDb)
   closeDatabase()
   currentUser = null
+}
+
+export function updateUserProfile(
+  input: UpdateProfileInput,
+  authDb: Database.Database = getAuthDatabase()
+): AuthUser {
+  if (!currentUser) {
+    throw new Error('Authentication required. Please log in first.')
+  }
+
+  const displayName = input?.displayName?.trim() ?? ''
+  if (displayName.length === 0 || displayName.length > MAX_DISPLAY_NAME_LENGTH) {
+    throw new Error(`Display name must be between 1 and ${MAX_DISPLAY_NAME_LENGTH} characters.`)
+  }
+
+  const now = new Date().toISOString()
+  const info = authDb
+    .prepare('UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?')
+    .run(displayName, now, currentUser.id)
+
+  if (info.changes === 0) {
+    throw new Error('User account not found.')
+  }
+
+  currentUser = {
+    ...currentUser,
+    displayName
+  }
+
+  return currentUser
+}
+
+export function changeUserPassword(
+  input: ChangePasswordInput,
+  authDb: Database.Database = getAuthDatabase()
+): void {
+  if (!currentUser) {
+    throw new Error('Authentication required. Please log in first.')
+  }
+
+  const currentPassword = input?.currentPassword ?? ''
+  const newPassword = input?.newPassword ?? ''
+
+  if (!currentPassword) {
+    throw new Error('Current password is required.')
+  }
+
+  if (newPassword.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`New password must be at least ${MIN_PASSWORD_LENGTH} characters long.`)
+  }
+
+  if (newPassword === currentPassword) {
+    throw new Error('New password must be different from your current password.')
+  }
+
+  const userRow = authDb.prepare('SELECT * FROM users WHERE id = ?').get(currentUser.id) as
+    | UserRow
+    | undefined
+
+  if (!userRow) {
+    throw new Error('User account not found.')
+  }
+
+  if (!verifyPassword(currentPassword, userRow.password_salt, userRow.password_hash)) {
+    throw new Error('Current password is incorrect.')
+  }
+
+  const { hash, salt } = hashPassword(newPassword)
+  const now = new Date().toISOString()
+  authDb
+    .prepare('UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?')
+    .run(hash, salt, now, currentUser.id)
 }

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FilterTab, Habit, HeroStatsSummary } from '../types/habit'
+import { AppSettings, FilterTab, Habit, HeroStatsSummary } from '../types/habit'
 import { getLocalDateString } from '../utils/schedule'
 import { HeroStats } from '../components/HeroStats'
 import { HabitCard } from '../components/HabitCard'
@@ -11,6 +11,7 @@ const FILTER_TABS: FilterTab[] = ['All', 'Fitness', 'Coding', 'Mindfulness', 'Pr
 
 export interface HomePageProps {
   habits: Habit[]
+  settings: AppSettings
   onToggleComplete: (id: string, e: React.MouseEvent) => void
   onOpenAddModal: () => void
   onEditHabitRequest: (habit: Habit) => void
@@ -19,6 +20,7 @@ export interface HomePageProps {
 
 export const HomePage: React.FC<HomePageProps> = ({
   habits,
+  settings,
   onToggleComplete,
   onOpenAddModal,
   onEditHabitRequest,
@@ -26,11 +28,15 @@ export const HomePage: React.FC<HomePageProps> = ({
 }) => {
   const navigate = useNavigate()
   const [searchQuery, setSearchQuery] = useState('')
-  const [activeCategory, setActiveCategory] = useState<FilterTab>('All')
+  const [activeCategory, setActiveCategory] = useState<FilterTab>(settings.defaultHomeCategory)
   const [heroStats, setHeroStats] = useState<HeroStatsSummary | null>(null)
   const [isStatsLoading, setIsStatsLoading] = useState(true)
   const [statsError, setStatsError] = useState<string | null>(null)
   const habitsSectionRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    setActiveCategory(settings.defaultHomeCategory)
+  }, [settings.defaultHomeCategory])
 
   const loadHeroStats = useCallback(async (shouldIgnore?: () => boolean): Promise<void> => {
     setIsStatsLoading(true)
@@ -170,6 +176,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               <HabitCard
                 key={habit.id}
                 habit={habit}
+                weekStartDay={settings.weekStartDay}
+                showWeeklyDots={settings.showWeeklyDots}
+                heatmapTheme={settings.heatmapTheme}
                 onSelect={handleSelectHabit}
                 onToggleComplete={onToggleComplete}
                 onEditRequest={onEditHabitRequest}

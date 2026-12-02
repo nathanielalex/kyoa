@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AuthUser } from '../types/habit'
-import { PlusIcon, Smile, User, LogOut, Database } from './Icons'
-import { BellIcon } from 'lucide-react'
+import { PlusIcon, Smile, User, LogOut, Database, Settings } from './Icons'
 
 interface NavbarProps {
   user: AuthUser
@@ -14,6 +13,9 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onOpenAddModal, onLogout }
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
   const desktopMenuRef = useRef<HTMLDivElement>(null)
   const mobileMenuRef = useRef<HTMLDivElement>(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const isSettingsActive = location.pathname === '/settings'
 
   useEffect(() => {
     if (!isAccountMenuOpen) {
@@ -48,6 +50,11 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onOpenAddModal, onLogout }
     onLogout()
   }
 
+  const handleOpenSettings = (): void => {
+    setIsAccountMenuOpen(false)
+    navigate('/settings')
+  }
+
   const renderAccountPopover = (): React.JSX.Element => (
     <div className="absolute right-0 mt-2 w-60 bg-white border-2 border-[#121212] rounded-2xl shadow-[4px_4px_0px_#121212] p-3.5 z-50">
       <div className="pb-3 border-b-2 border-[#121212]/10">
@@ -60,8 +67,16 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onOpenAddModal, onLogout }
       </div>
       <button
         type="button"
+        onClick={handleOpenSettings}
+        className="mt-3 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#F8F5EC] text-[#121212] font-extrabold text-xs border-2 border-[#121212] shadow-[2px_2px_0px_#121212] hover:bg-[#FFD15C] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
+      >
+        <Settings className="w-3.5 h-3.5" />
+        <span>Settings</span>
+      </button>
+      <button
+        type="button"
         onClick={handleLogoutClick}
-        className="mt-3 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#F36B4F] text-white font-extrabold text-xs border-2 border-[#121212] shadow-[2px_2px_0px_#121212] hover:bg-[#E55B3E] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
+        className="mt-2 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#F36B4F] text-white font-extrabold text-xs border-2 border-[#121212] shadow-[2px_2px_0px_#121212] hover:bg-[#E55B3E] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
       >
         <LogOut className="w-3.5 h-3.5" />
         <span>Log Out / Switch User</span>
@@ -93,6 +108,16 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onOpenAddModal, onLogout }
             <PlusIcon className="w-4 h-4" />
             <span>Add</span>
           </button>
+          <Link
+            to="/settings"
+            title="Settings"
+            aria-label="Open settings"
+            className={`w-9 h-9 rounded-full border-2 border-[#121212] flex items-center justify-center shadow-[2px_2px_0px_#121212] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all ${
+              isSettingsActive ? 'bg-[#FFD15C]' : 'bg-white hover:bg-[#F8F5EC]'
+            }`}
+          >
+            <Settings className="w-4 h-4 text-[#121212]" />
+          </Link>
           <div className="relative" ref={mobileMenuRef}>
             <button
               type="button"
@@ -119,6 +144,18 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onOpenAddModal, onLogout }
           <PlusIcon className="w-4 h-4" />
           <span>New Habit</span>
         </button>
+
+        {/* Desktop Settings Button */}
+        <Link
+          to="/settings"
+          title="Settings"
+          aria-label="Open settings"
+          className={`hidden md:flex w-10 h-10 rounded-full border-2 border-[#121212] items-center justify-center shadow-[2px_2px_0px_#121212] hover:scale-105 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all ${
+            isSettingsActive ? 'bg-[#FFD15C]' : 'bg-white hover:bg-[#F8F5EC]'
+          }`}
+        >
+          <Settings className="w-5 h-5 text-[#121212]" />
+        </Link>
 
         {/* Desktop Account Avatar & Menu */}
         <div className="hidden md:block relative" ref={desktopMenuRef}>

@@ -1,5 +1,6 @@
 import React, { useRef } from 'react'
-import { CompletionLevel } from '../types/habit'
+import { HEATMAP_THEMES } from '@shared/settings'
+import { CompletionLevel, HeatmapTheme } from '../types/habit'
 
 export interface IntensityLevelMeta {
   level: CompletionLevel
@@ -57,13 +58,16 @@ export interface IntensityPickerProps {
   value: CompletionLevel
   onChange: (level: CompletionLevel) => void
   disabled?: boolean
+  heatmapTheme?: HeatmapTheme
 }
 
 export const IntensityPicker: React.FC<IntensityPickerProps> = ({
   value,
   onChange,
-  disabled = false
+  disabled = false,
+  heatmapTheme = 'mint'
 }) => {
+  const themeScale = HEATMAP_THEMES[heatmapTheme].scale
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number): void => {
@@ -128,7 +132,7 @@ export const IntensityPicker: React.FC<IntensityPickerProps> = ({
           >
             <span
               aria-hidden="true"
-              style={{ backgroundColor: item.color }}
+              style={{ backgroundColor: themeScale[item.level] }}
               className={`w-3 h-3 rounded-[3px] shrink-0 ${
                 isActive ? 'border border-white/80' : 'border border-[#121212]/40'
               }`}
