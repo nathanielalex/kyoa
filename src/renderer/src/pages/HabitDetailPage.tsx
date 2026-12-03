@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useLocation, useParams, useNavigate } from 'react-router-dom'
 import { HEATMAP_THEMES } from '@shared/settings'
 import {
   AppSettings,
@@ -17,7 +17,9 @@ import {
   HabitIcon,
   CalendarIcon,
   EditIcon,
-  TrashIcon
+  TrashIcon,
+  ArchiveIcon,
+  ArchiveRestoreIcon
 } from '../components/Icons'
 import { Award, TrendingUp, Info, Calendar as CalendarLucide } from 'lucide-react'
 import { INTENSITY_LEVELS, IntensityPicker } from '../components/IntensityPicker'
@@ -26,8 +28,11 @@ import { MilestoneCard } from '../components/MilestoneCard'
 export interface HabitDetailPageProps {
   habits: Habit[]
   settings: AppSettings
+  restoringHabitId?: string | null
   onHabitUpdated?: (habit: Habit) => void
   onEditHabitRequest?: (habit: Habit) => void
+  onArchiveHabitRequest?: (habit: Habit) => void
+  onRestoreHabit?: (habit: Habit) => void
   onDeleteHabitRequest?: (habit: Habit, onDeleted?: () => void) => void
 }
 
@@ -189,13 +194,25 @@ function getMonthLabels(weeks: DayData[][]): Array<{ col: number; label: string 
 export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
   habits,
   settings,
+  restoringHabitId,
   onHabitUpdated,
   onEditHabitRequest,
+  onArchiveHabitRequest,
+  onRestoreHabit,
   onDeleteHabitRequest
 }) => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const habit = habits.find((h) => h.id === id)
+  const fromView =
+    location.state && typeof location.state === 'object' && 'fromView' in location.state
+      ? (location.state as { fromView?: unknown }).fromView
+      : undefined
+  const isArchived = Boolean(habit?.isArchived)
+  const isRestoring = Boolean(habit && restoringHabitId === habit.id)
+  const backView: 'active' | 'archived' =
+    isArchived || fromView === 'archived' ? 'archived' : 'active'
 
   const themeDef = HEATMAP_THEMES[settings.heatmapTheme]
   const heatmapScale = themeDef.scale
@@ -433,7 +450,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
     count: number,
     note: string
   ): Promise<void> => {
-    if (!habit || isSavingDay) return
+    if (!habit || habit.isArchived || isSavingDay) return
     setIsSavingDay(true)
     setSaveError(null)
     try {
@@ -477,7 +494,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
 
   // Set activity intensity level directly on selected day (0..4)
   const handleSetDayLevel = (dateStr: string, level: CompletionLevel): void => {
-    if (!habit || isSavingDay) return
+    if (!habit || habit.isArchived || isSavingDay) return
     const current = completions[dateStr] || { level: 0, count: 0 }
     if (current.level === level) return
 
@@ -491,7 +508,7 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
 
   // Toggle selected day between completed and uncompleted using quickCheckInLevel setting
   const handleToggleDayStatus = (dateStr: string): void => {
-    if (!habit || isSavingDay) return
+    if (!habit || habit.isArchived || isSavingDay) return
     const current = completions[dateStr] || { level: 0, count: 0 }
     const isNowDone = current.level === 0
     const targetLevel = settings.quickCheckInLevel
@@ -542,29 +559,44 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <button
           type="button"
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/', { state: { initialView: backView } })}
           className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border-2 border-[#121212] bg-white text-[#121212] text-xs font-bold shadow-[2px_2px_0px_#121212] hover:bg-[#F2EDE0] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
         >
           <ArrowLeftIcon className="w-4 h-4" />
-          <span>Back to Habits</span>
+          <span>{backView === 'archived' ? 'Back to Archived' : 'Back to Habits'}</span>
         </button>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Today Check-in Fast Button */}
-          <button
-            type="button"
-            disabled={isSavingDay}
-            onClick={handleToggleToday}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] transition-all cursor-pointer active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-60 disabled:pointer-events-none ${habit.completedToday
-              ? 'bg-[#65C18C] text-[#121212]'
-              : 'bg-[#FFD15C] text-[#121212] hover:bg-[#FFE082]'
+          {isArchived ? (
+            onRestoreHabit && (
+              <button
+                type="button"
+                disabled={isRestoring}
+                onClick={() => onRestoreHabit(habit)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] bg-[#FFD15C] hover:bg-[#FFE082] text-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] transition-all cursor-pointer active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-60 disabled:pointer-events-none"
+              >
+                <ArchiveRestoreIcon className="w-3.5 h-3.5" />
+                <span>{isRestoring ? 'Restoring...' : 'Restore Habit'}</span>
+              </button>
+            )
+          ) : (
+            /* Today Check-in Fast Button */
+            <button
+              type="button"
+              disabled={isSavingDay}
+              onClick={handleToggleToday}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] transition-all cursor-pointer active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-60 disabled:pointer-events-none ${
+                habit.completedToday
+                  ? 'bg-[#65C18C] text-[#121212]'
+                  : 'bg-[#FFD15C] text-[#121212] hover:bg-[#FFE082]'
               }`}
-          >
-            <div className="w-3.5 h-3.5 rounded border border-[#121212] bg-white flex items-center justify-center">
-              {habit.completedToday && <CheckIcon className="w-2.5 h-2.5 text-[#121212]" />}
-            </div>
-            <span>{habit.completedToday ? 'Today Done' : 'Check-in Today'}</span>
-          </button>
+            >
+              <div className="w-3.5 h-3.5 rounded border border-[#121212] bg-white flex items-center justify-center">
+                {habit.completedToday && <CheckIcon className="w-2.5 h-2.5 text-[#121212]" />}
+              </div>
+              <span>{habit.completedToday ? 'Today Done' : 'Check-in Today'}</span>
+            </button>
+          )}
 
           {onEditHabitRequest && (
             <button
@@ -578,10 +610,26 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
             </button>
           )}
 
+          {!isArchived && onArchiveHabitRequest && (
+            <button
+              type="button"
+              onClick={() => onArchiveHabitRequest(habit)}
+              aria-label="Archive habit"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] bg-white text-[#121212] text-xs font-bold shadow-[2px_2px_0px_#121212] hover:bg-[#C7B8F5] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
+            >
+              <ArchiveIcon className="w-3.5 h-3.5" />
+              <span>Archive</span>
+            </button>
+          )}
+
           {onDeleteHabitRequest && (
             <button
               type="button"
-              onClick={() => onDeleteHabitRequest(habit, () => navigate('/', { replace: true }))}
+              onClick={() =>
+                onDeleteHabitRequest(habit, () =>
+                  navigate('/', { state: { initialView: backView }, replace: true })
+                )
+              }
               aria-label="Delete habit"
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#121212] bg-white text-[#121212] text-xs font-bold shadow-[2px_2px_0px_#121212] hover:bg-[#F36B4F] hover:text-white active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
             >
@@ -592,10 +640,47 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
         </div>
       </div>
 
+      {/* Archived Read-Only Banner */}
+      {isArchived && (
+        <div className="mb-6 p-4 rounded-2xl bg-[#C7B8F5]/30 border-2 border-[#121212] shadow-[3px_3px_0px_#121212] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="w-9 h-9 rounded-xl border-2 border-[#121212] bg-[#C7B8F5] flex items-center justify-center shrink-0 shadow-[1.5px_1.5px_0px_#121212]">
+              <ArchiveIcon className="w-4 h-4 text-[#121212]" />
+            </div>
+            <div>
+              <p className="text-sm font-black text-[#121212]">
+                Archived Habit — Read-Only History
+              </p>
+              <p className="text-xs font-semibold text-[#5C5C66]">
+                This habit is paused and excluded from daily stats. Restore it anytime to log new
+                sessions.
+              </p>
+            </div>
+          </div>
+          {onRestoreHabit && (
+            <button
+              type="button"
+              disabled={isRestoring}
+              onClick={() => onRestoreHabit(habit)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-[#121212] bg-[#FFD15C] hover:bg-[#FFE082] text-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-60 disabled:pointer-events-none"
+            >
+              <ArchiveRestoreIcon className="w-3.5 h-3.5" />
+              <span>{isRestoring ? 'Restoring...' : 'Restore Habit'}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Hero Header */}
       <div className="text-center my-6">
-        <span className="text-xs font-extrabold uppercase tracking-widest text-[#5C5C66] bg-[#F2EDE0] px-3 py-1 rounded-full border border-[#121212]/30 inline-block shadow-[1px_1px_0px_#121212]">
-          Habit Activity & Heatmap
+        <span
+          className={`text-xs font-extrabold uppercase tracking-widest px-3 py-1 rounded-full inline-block shadow-[1px_1px_0px_#121212] ${
+            isArchived
+              ? 'text-[#121212] bg-[#C7B8F5]/50 border border-[#121212]'
+              : 'text-[#5C5C66] bg-[#F2EDE0] border border-[#121212]/30'
+          }`}
+        >
+          {isArchived ? 'Archived • Read-Only History' : 'Habit Activity & Heatmap'}
         </span>
         <h1 className="text-3xl sm:text-4xl font-black font-display text-[#121212] mt-2">
           {habit.title}
@@ -627,10 +712,17 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="px-3.5 py-2 rounded-xl bg-[#F36B4F] text-white border-2 border-[#121212] font-black text-sm flex items-center gap-1.5 shadow-[2px_2px_0px_#121212]">
-              <FlameIcon className="w-4 h-4 text-white" />
-              <span>{stats.currentStreak} Days Streak</span>
-            </div>
+            {isArchived ? (
+              <div className="px-3.5 py-2 rounded-xl bg-[#C7B8F5] text-[#121212] border-2 border-[#121212] font-black text-sm flex items-center gap-1.5 shadow-[2px_2px_0px_#121212]">
+                <ArchiveIcon className="w-4 h-4 text-[#121212]" />
+                <span>Archived</span>
+              </div>
+            ) : (
+              <div className="px-3.5 py-2 rounded-xl bg-[#F36B4F] text-white border-2 border-[#121212] font-black text-sm flex items-center gap-1.5 shadow-[2px_2px_0px_#121212]">
+                <FlameIcon className="w-4 h-4 text-white" />
+                <span>{stats.currentStreak} Days Streak</span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -862,7 +954,11 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-4 border-t-2 border-[#121212]/10 mt-2">
           <div className="flex items-center gap-2 text-xs font-bold text-[#5C5C66]">
             <Info className="w-3.5 h-3.5 text-[#121212]" />
-            <span>Click any day to inspect details or log past sessions.</span>
+            <span>
+              {isArchived
+                ? 'Click any day to inspect past logged sessions (read-only while archived).'
+                : 'Click any day to inspect details or log past sessions.'}
+            </span>
           </div>
 
           {/* Heatmap Level Swatch Legend */}
@@ -922,7 +1018,12 @@ export const HabitDetailPage: React.FC<HabitDetailPageProps> = ({
             </div>
 
             {/* Direct 5-Swatch Intensity Picker for Selected Day */}
-            {!isSelectedFuture ? (
+            {isArchived ? (
+              <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#F2EDE0] border-2 border-[#121212]/40 text-xs font-bold text-[#5C5C66]">
+                <ArchiveIcon className="w-3.5 h-3.5 text-[#121212] shrink-0" />
+                <span>Read-only while archived. Restore to log sessions.</span>
+              </div>
+            ) : !isSelectedFuture ? (
               <div className="flex flex-col sm:items-end gap-1.5">
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C5C66]">

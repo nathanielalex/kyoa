@@ -44,6 +44,8 @@ import {
   RotateCcw,
   KeyRound,
   CheckCircle2,
+  Archive,
+  ArchiveRestore,
   LucideProps
 } from 'lucide-react'
 
@@ -65,6 +67,8 @@ export const SparkleIcon = Sparkles
 export const CrossIcon = X
 export const TrashIcon = Trash2
 export const EditIcon = Pencil
+export const ArchiveIcon = Archive
+export const ArchiveRestoreIcon = ArchiveRestore
 
 // Direct Lucide exports
 export {
@@ -111,7 +115,9 @@ export {
   Palette,
   RotateCcw,
   KeyRound,
-  CheckCircle2
+  CheckCircle2,
+  Archive,
+  ArchiveRestore
 }
 
 // Map habit icon keys to Lucide icon components

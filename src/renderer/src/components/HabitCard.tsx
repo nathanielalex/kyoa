@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { HEATMAP_THEMES } from '@shared/settings'
 import { Habit, HeatmapTheme, WeekStartDay } from '../types/habit'
 import { getWeeklyTarget } from '../utils/schedule'
+import { Award } from 'lucide-react'
 import {
   FlameIcon,
   CheckIcon,
@@ -9,7 +10,9 @@ import {
   MoreDotsIcon,
   HabitIcon,
   EditIcon,
-  TrashIcon
+  TrashIcon,
+  ArchiveIcon,
+  ArchiveRestoreIcon
 } from './Icons'
 
 interface HabitCardProps {
@@ -17,9 +20,12 @@ interface HabitCardProps {
   weekStartDay?: WeekStartDay
   showWeeklyDots?: boolean
   heatmapTheme?: HeatmapTheme
+  isRestoring?: boolean
   onSelect: (habit: Habit) => void
   onToggleComplete: (id: string, e: React.MouseEvent) => void
   onEditRequest: (habit: Habit) => void
+  onArchiveRequest?: (habit: Habit) => void
+  onRestoreRequest?: (habit: Habit) => void
   onDeleteRequest: (habit: Habit) => void
 }
 
@@ -64,9 +70,12 @@ export const HabitCard: React.FC<HabitCardProps> = ({
   weekStartDay = 'monday',
   showWeeklyDots = true,
   heatmapTheme = 'mint',
+  isRestoring = false,
   onSelect,
   onToggleComplete,
   onEditRequest,
+  onArchiveRequest,
+  onRestoreRequest,
   onDeleteRequest
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -96,6 +105,7 @@ export const HabitCard: React.FC<HabitCardProps> = ({
   }, [isMenuOpen])
 
   const colorTheme = COLOR_MAP[habit.color] || COLOR_MAP.yellow
+  const isArchived = habit.isArchived
   const dayLabels = weekStartDay === 'sunday' ? SUNDAY_DAY_LABELS : MONDAY_DAY_LABELS
   const dotAccentColor = HEATMAP_THEMES[heatmapTheme].accent
   const weeklyTarget = getWeeklyTarget(habit)
@@ -113,7 +123,9 @@ export const HabitCard: React.FC<HabitCardProps> = ({
           onSelect(habit)
         }
       }}
-      className={`group relative bg-white border-2 border-[#121212] rounded-2xl p-4 sm:p-5 shadow-[3px_3px_0px_#121212] hover:shadow-[5px_5px_0px_#121212] hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0px_#121212] transition-all cursor-pointer select-none ${
+      className={`group relative ${
+        isArchived ? 'bg-[#FAF8F3]' : 'bg-white'
+      } border-2 border-[#121212] rounded-2xl p-4 sm:p-5 shadow-[3px_3px_0px_#121212] hover:shadow-[5px_5px_0px_#121212] hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0px_#121212] transition-all cursor-pointer select-none ${
         isMenuOpen ? 'z-20' : ''
       }`}
     >
@@ -135,51 +147,67 @@ export const HabitCard: React.FC<HabitCardProps> = ({
               <span className="text-[11px] font-bold px-2 py-0.5 rounded-md border border-[#121212] bg-[#F8F5EC] text-[#5C5C66]">
                 {habit.category}
               </span>
+              {isArchived && (
+                <span className="text-[10px] font-black uppercase tracking-wide px-2 py-0.5 rounded-full border border-[#121212] bg-[#C7B8F5] text-[#121212]">
+                  Archived
+                </span>
+              )}
             </div>
 
             <p className="text-xs text-[#5C5C66] font-medium truncate mb-2">
               {habit.schedule}
             </p>
 
-            {/* Bottom Row: Streak & 7-Day Dots */}
+            {/* Bottom Row: Streak & 7-Day Dots (Active) or Best Streak (Archived) */}
             <div className="flex items-center gap-3 flex-wrap">
-              {/* Streak Badge */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FFD15C] border border-[#121212] text-[#121212] text-xs font-black shadow-[1.5px_1.5px_0px_#121212]">
-                <FlameIcon className="w-3.5 h-3.5 text-[#F36B4F]" />
-                <span>{habit.streak} Days</span>
-              </div>
-
-              {/* Weekly Target Progress Badge (for Nx a week habits) */}
-              {weeklyTarget !== null && (
-                <div
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#121212] text-xs font-black shadow-[1.5px_1.5px_0px_#121212] ${
-                    weeklyMet ? 'bg-[#65C18C] text-[#121212]' : 'bg-[#F8F5EC] text-[#121212]'
-                  }`}
-                >
+              {isArchived ? (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F2EDE0] border border-[#121212] text-[#121212] text-xs font-black shadow-[1.5px_1.5px_0px_#121212]">
+                  <Award className="w-3.5 h-3.5 text-[#121212]" />
                   <span>
-                    {weeklyDone}/{weeklyTarget} this week
+                    Best: {habit.bestStreak} {habit.bestStreak === 1 ? 'Day' : 'Days'}
                   </span>
                 </div>
-              )}
+              ) : (
+                <>
+                  {/* Streak Badge */}
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FFD15C] border border-[#121212] text-[#121212] text-xs font-black shadow-[1.5px_1.5px_0px_#121212]">
+                    <FlameIcon className="w-3.5 h-3.5 text-[#F36B4F]" />
+                    <span>{habit.streak} Days</span>
+                  </div>
 
-              {/* Weekly Micro-Heatmap dots */}
-              {showWeeklyDots && (
-                <div className="hidden sm:flex items-center gap-1 bg-[#F8F5EC] px-2 py-1 rounded-lg border border-[#121212]/30">
-                  {habit.last7Days.map((done, idx) => (
+                  {/* Weekly Target Progress Badge (for Nx a week habits) */}
+                  {weeklyTarget !== null && (
                     <div
-                      key={idx}
-                      title={`${dayLabels[idx]}: ${done ? 'Completed' : 'Missed'}`}
-                      style={done ? { backgroundColor: dotAccentColor } : undefined}
-                      className={`w-3.5 h-3.5 rounded-sm flex items-center justify-center text-[8px] font-bold border ${
-                        done
-                          ? 'border-[#121212] text-black'
-                          : 'bg-[#EFE8DC] border-[#121212]/20 text-[#8F8F99]'
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#121212] text-xs font-black shadow-[1.5px_1.5px_0px_#121212] ${
+                        weeklyMet ? 'bg-[#65C18C] text-[#121212]' : 'bg-[#F8F5EC] text-[#121212]'
                       }`}
                     >
-                      {dayLabels[idx]}
+                      <span>
+                        {weeklyDone}/{weeklyTarget} this week
+                      </span>
                     </div>
-                  ))}
-                </div>
+                  )}
+
+                  {/* Weekly Micro-Heatmap dots */}
+                  {showWeeklyDots && (
+                    <div className="hidden sm:flex items-center gap-1 bg-[#F8F5EC] px-2 py-1 rounded-lg border border-[#121212]/30">
+                      {habit.last7Days.map((done, idx) => (
+                        <div
+                          key={idx}
+                          title={`${dayLabels[idx]}: ${done ? 'Completed' : 'Missed'}`}
+                          style={done ? { backgroundColor: dotAccentColor } : undefined}
+                          className={`w-3.5 h-3.5 rounded-sm flex items-center justify-center text-[8px] font-bold border ${
+                            done
+                              ? 'border-[#121212] text-black'
+                              : 'bg-[#EFE8DC] border-[#121212]/20 text-[#8F8F99]'
+                          }`}
+                        >
+                          {dayLabels[idx]}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -187,25 +215,40 @@ export const HabitCard: React.FC<HabitCardProps> = ({
 
         {/* Right: Quick Action & Details Arrow */}
         <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t border-[#121212]/10 sm:border-t-0">
-          {/* Check-in Toggle Button */}
-          <button
-            type="button"
-            onClick={(e) => onToggleComplete(habit.id, e)}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-[#121212] text-xs font-bold transition-all active:scale-95 cursor-pointer ${
-              habit.completedToday
-                ? 'bg-[#65C18C] text-[#121212] shadow-[2px_2px_0px_#121212]'
-                : 'bg-white hover:bg-[#F2EDE0] text-[#5C5C66] shadow-[2px_2px_0px_#121212]'
-            }`}
-          >
-            <div
-              className={`w-4 h-4 rounded-md border-2 border-[#121212] flex items-center justify-center ${
-                habit.completedToday ? 'bg-[#121212] text-white' : 'bg-white'
+          {isArchived ? (
+            <button
+              type="button"
+              disabled={isRestoring}
+              onClick={(e) => {
+                e.stopPropagation()
+                onRestoreRequest?.(habit)
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-[#121212] bg-[#FFD15C] hover:bg-[#FFE082] text-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212] transition-all active:scale-95 cursor-pointer disabled:opacity-60 disabled:pointer-events-none"
+            >
+              <ArchiveRestoreIcon className="w-3.5 h-3.5" />
+              <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
+            </button>
+          ) : (
+            /* Check-in Toggle Button */
+            <button
+              type="button"
+              onClick={(e) => onToggleComplete(habit.id, e)}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-[#121212] text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+                habit.completedToday
+                  ? 'bg-[#65C18C] text-[#121212] shadow-[2px_2px_0px_#121212]'
+                  : 'bg-white hover:bg-[#F2EDE0] text-[#5C5C66] shadow-[2px_2px_0px_#121212]'
               }`}
             >
-              {habit.completedToday && <CheckIcon className="w-3 h-3 text-white" />}
-            </div>
-            <span>{habit.completedToday ? 'Done Today' : 'Mark Done'}</span>
-          </button>
+              <div
+                className={`w-4 h-4 rounded-md border-2 border-[#121212] flex items-center justify-center ${
+                  habit.completedToday ? 'bg-[#121212] text-white' : 'bg-white'
+                }`}
+              >
+                {habit.completedToday && <CheckIcon className="w-3 h-3 text-white" />}
+              </div>
+              <span>{habit.completedToday ? 'Done Today' : 'Mark Done'}</span>
+            </button>
+          )}
 
           {/* More options & navigate arrow */}
           <div className="flex items-center gap-1">
@@ -234,6 +277,22 @@ export const HabitCard: React.FC<HabitCardProps> = ({
                   role="menu"
                   className="absolute right-0 top-full mt-2 w-44 bg-white border-2 border-[#121212] rounded-xl shadow-[3px_3px_0px_#121212] p-1 z-30"
                 >
+                  {isArchived && onRestoreRequest && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={isRestoring}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setIsMenuOpen(false)
+                        onRestoreRequest(habit)
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-[#121212] hover:bg-[#65C18C] transition-colors cursor-pointer text-left disabled:opacity-50 disabled:pointer-events-none"
+                    >
+                      <ArchiveRestoreIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isRestoring ? 'Restoring...' : 'Restore Habit'}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
@@ -247,6 +306,21 @@ export const HabitCard: React.FC<HabitCardProps> = ({
                     <EditIcon className="w-3.5 h-3.5 shrink-0" />
                     <span>Edit Habit</span>
                   </button>
+                  {!isArchived && onArchiveRequest && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setIsMenuOpen(false)
+                        onArchiveRequest(habit)
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-[#121212] hover:bg-[#C7B8F5] transition-colors cursor-pointer text-left"
+                    >
+                      <ArchiveIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>Archive Habit</span>
+                    </button>
+                  )}
                   <div className="my-1 border-t border-[#121212]/10" />
                   <button
                     type="button"

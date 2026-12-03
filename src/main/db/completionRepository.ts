@@ -45,11 +45,25 @@ export function listCompletionsByHabit(
   return result
 }
 
+function assertHabitWritable(habitId: string, db: Database.Database): void {
+  const row = db
+    .prepare('SELECT is_archived FROM habits WHERE id = ?')
+    .get(habitId) as { is_archived: number } | undefined
+
+  if (!row) {
+    throw new Error(`Habit not found: ${habitId}`)
+  }
+  if (row.is_archived === 1) {
+    throw new Error('Cannot log completions for an archived habit. Restore it first.')
+  }
+}
+
 export function upsertCompletion(
   input: UpsertCompletionInput,
   todayDate: string = getLocalDateString(),
   db: Database.Database = getDatabase()
 ): { habit: Habit; completion: DayCompletion; milestones: HabitMilestoneProgress } {
+  assertHabitWritable(input.habitId, db)
   const trimmedNote = input.note?.trim() ?? ''
   const normalizedCount =
     input.count !== undefined ? input.count : input.level === 0 ? 0 : input.level >= 3 ? 2 : 1
@@ -106,6 +120,7 @@ export function toggleTodayCompletion(
   todayDate: string = getLocalDateString(),
   db: Database.Database = getDatabase()
 ): { habit: Habit; completedToday: boolean } {
+  assertHabitWritable(habitId, db)
   const existing = db
     .prepare(
       `SELECT level, note FROM habit_completions

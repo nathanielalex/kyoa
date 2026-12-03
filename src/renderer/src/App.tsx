@@ -14,6 +14,7 @@ import { getLocalDateString } from './utils/schedule'
 import { Navbar } from './components/Navbar'
 import { HabitFormModal } from './components/HabitFormModal'
 import { DeleteHabitModal } from './components/DeleteHabitModal'
+import { ArchiveHabitModal } from './components/ArchiveHabitModal'
 import { SparkleIcon } from './components/Icons'
 import { HomePage, HabitDetailPage, MilestonesPage, LoginPage, SettingsPage } from './pages'
 
@@ -36,6 +37,10 @@ export default function App(): React.JSX.Element {
   const [isDeletingHabit, setIsDeletingHabit] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const onAfterDeleteRef = useRef<(() => void) | undefined>(undefined)
+  const [habitToArchive, setHabitToArchive] = useState<Habit | null>(null)
+  const [isArchivingHabit, setIsArchivingHabit] = useState(false)
+  const [archiveError, setArchiveError] = useState<string | null>(null)
+  const [restoringHabitId, setRestoringHabitId] = useState<string | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   const showToast = useCallback((msg: string): void => {
@@ -101,7 +106,7 @@ export default function App(): React.JSX.Element {
   const reloadHabits = useCallback(async (): Promise<void> => {
     try {
       const today = getLocalDateString()
-      const loaded = await window.api.habits.list({ todayDate: today })
+      const loaded = await window.api.habits.list({ includeArchived: true, todayDate: today })
       setHabits(loaded)
     } catch (error) {
       console.error('Failed to reload habits:', error)
@@ -126,7 +131,7 @@ export default function App(): React.JSX.Element {
       await loadSettings(() => !isMounted)
       try {
         const today = getLocalDateString()
-        const loaded = await window.api.habits.list({ todayDate: today })
+        const loaded = await window.api.habits.list({ includeArchived: true, todayDate: today })
         if (isMounted) {
           setHabits(loaded)
         }
@@ -158,6 +163,9 @@ export default function App(): React.JSX.Element {
       setHabitToDelete(null)
       setDeleteError(null)
       onAfterDeleteRef.current = undefined
+      setHabitToArchive(null)
+      setArchiveError(null)
+      setRestoringHabitId(null)
       setHasUsers(true)
       setCurrentUser(result.user)
       showToast(`Welcome, ${result.user.displayName}!`)
@@ -181,6 +189,9 @@ export default function App(): React.JSX.Element {
       setHabitToDelete(null)
       setDeleteError(null)
       onAfterDeleteRef.current = undefined
+      setHabitToArchive(null)
+      setArchiveError(null)
+      setRestoringHabitId(null)
       setHasUsers(true)
       showToast('Signed out successfully.')
     } catch (error) {
@@ -366,6 +377,58 @@ export default function App(): React.JSX.Element {
     [showToast]
   )
 
+  // Open archive confirmation modal
+  const handleRequestArchiveHabit = useCallback((habit: Habit): void => {
+    setArchiveError(null)
+    setHabitToArchive(habit)
+  }, [])
+
+  // Close archive confirmation modal
+  const handleCloseArchiveModal = useCallback((): void => {
+    if (isArchivingHabit) return
+    setHabitToArchive(null)
+    setArchiveError(null)
+  }, [isArchivingHabit])
+
+  // Archive habit via IPC
+  const handleConfirmArchiveHabit = useCallback(
+    async (habit: Habit): Promise<void> => {
+      setIsArchivingHabit(true)
+      setArchiveError(null)
+      try {
+        const updated = await window.api.habits.setArchived(habit.id, true, getLocalDateString())
+        handleHabitUpdated(updated)
+        setHabitToArchive(null)
+        showToast(`Archived "${updated.title}".`)
+      } catch (error) {
+        console.error('Failed to archive habit:', error)
+        setArchiveError('Could not archive this habit. Please try again.')
+      } finally {
+        setIsArchivingHabit(false)
+      }
+    },
+    [handleHabitUpdated, showToast]
+  )
+
+  // Restore archived habit via IPC
+  const handleRestoreHabit = useCallback(
+    async (habit: Habit): Promise<void> => {
+      if (restoringHabitId) return
+      setRestoringHabitId(habit.id)
+      try {
+        const updated = await window.api.habits.setArchived(habit.id, false, getLocalDateString())
+        handleHabitUpdated(updated)
+        showToast(`Restored "${updated.title}" to active habits.`)
+      } catch (error) {
+        console.error('Failed to restore habit:', error)
+        showToast('Could not restore this habit. Please try again.')
+      } finally {
+        setRestoringHabitId(null)
+      }
+    },
+    [handleHabitUpdated, restoringHabitId, showToast]
+  )
+
   if (!authInitialized) {
     return (
       <div className="min-h-screen bg-[#F8F5EC] text-[#121212] flex items-center justify-center">
@@ -414,9 +477,12 @@ export default function App(): React.JSX.Element {
                   <HomePage
                     habits={habits}
                     settings={settings}
+                    restoringHabitId={restoringHabitId}
                     onToggleComplete={(id, e) => void handleToggleComplete(id, e)}
                     onOpenAddModal={handleOpenAddModal}
                     onEditHabitRequest={handleOpenEditModal}
+                    onArchiveHabitRequest={handleRequestArchiveHabit}
+                    onRestoreHabit={(habit) => void handleRestoreHabit(habit)}
                     onDeleteHabitRequest={(habit) => handleRequestDeleteHabit(habit)}
                   />
                 }
@@ -427,8 +493,11 @@ export default function App(): React.JSX.Element {
                   <HabitDetailPage
                     habits={habits}
                     settings={settings}
+                    restoringHabitId={restoringHabitId}
                     onHabitUpdated={handleHabitUpdated}
                     onEditHabitRequest={handleOpenEditModal}
+                    onArchiveHabitRequest={handleRequestArchiveHabit}
+                    onRestoreHabit={(habit) => void handleRestoreHabit(habit)}
                     onDeleteHabitRequest={handleRequestDeleteHabit}
                   />
                 }
@@ -489,6 +558,15 @@ export default function App(): React.JSX.Element {
           error={deleteError}
           onClose={handleCloseDeleteModal}
           onConfirm={(habit) => void handleConfirmDeleteHabit(habit)}
+        />
+
+        {/* Archive Habit Confirmation Modal */}
+        <ArchiveHabitModal
+          habit={habitToArchive}
+          isArchiving={isArchivingHabit}
+          error={archiveError}
+          onClose={handleCloseArchiveModal}
+          onConfirm={(habit) => void handleConfirmArchiveHabit(habit)}
         />
 
         {/* Tactile Feedback Toast */}

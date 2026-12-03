@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { Habit, HabitMilestoneItem, HabitMilestoneProgress, MilestoneTier } from '../types/habit'
 import { getLocalDateString } from '../utils/schedule'
-import { ArrowLeftIcon, FlameIcon, HabitIcon } from '../components/Icons'
+import { ArchiveIcon, ArrowLeftIcon, FlameIcon, HabitIcon } from '../components/Icons'
 import { TIER_COLORS } from '../components/MilestoneCard'
 
 export interface MilestonesPageProps {
@@ -161,10 +161,17 @@ export const MilestonesPage: React.FC<MilestonesPageProps> = ({ habits }) => {
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F36B4F] text-white border-2 border-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212]">
-            <FlameIcon className="w-3.5 h-3.5 text-white" />
-            <span>{habit.streak}d Streak</span>
-          </div>
+          {habit.isArchived ? (
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C7B8F5] text-[#121212] border-2 border-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212]">
+              <ArchiveIcon className="w-3.5 h-3.5 text-[#121212]" />
+              <span>Archived</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F36B4F] text-white border-2 border-[#121212] text-xs font-black shadow-[2px_2px_0px_#121212]">
+              <FlameIcon className="w-3.5 h-3.5 text-white" />
+              <span>{habit.streak}d Streak</span>
+            </div>
+          )}
         </div>
       </div>
 
