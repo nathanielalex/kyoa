@@ -15,8 +15,11 @@ import { Navbar } from './components/Navbar'
 import { HabitFormModal } from './components/HabitFormModal'
 import { DeleteHabitModal } from './components/DeleteHabitModal'
 import { ArchiveHabitModal } from './components/ArchiveHabitModal'
-import { SparkleIcon } from './components/Icons'
+import { Toast, ToastVariant } from './components/Toast'
 import { HomePage, HabitDetailPage, MilestonesPage, LoginPage, SettingsPage } from './pages'
+
+const TOAST_VISIBLE_MS = 3000
+const TOAST_EXIT_MS = 200
 
 export default function App(): React.JSX.Element {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
@@ -41,13 +44,49 @@ export default function App(): React.JSX.Element {
   const [isArchivingHabit, setIsArchivingHabit] = useState(false)
   const [archiveError, setArchiveError] = useState<string | null>(null)
   const [restoringHabitId, setRestoringHabitId] = useState<string | null>(null)
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [toast, setToast] = useState<{
+    id: number
+    message: string
+    variant: ToastVariant
+    isExiting: boolean
+  } | null>(null)
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const toastExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const toastIdRef = useRef(0)
 
-  const showToast = useCallback((msg: string): void => {
-    setToastMessage(msg)
-    setTimeout(() => {
-      setToastMessage(null)
-    }, 3000)
+  const showToast = useCallback((msg: string, variant: ToastVariant = 'default'): void => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current)
+      toastTimerRef.current = null
+    }
+    if (toastExitTimerRef.current) {
+      clearTimeout(toastExitTimerRef.current)
+      toastExitTimerRef.current = null
+    }
+    toastIdRef.current += 1
+    const currentToastId = toastIdRef.current
+    setToast({ id: currentToastId, message: msg, variant, isExiting: false })
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null
+      setToast((prev) =>
+        prev && prev.id === currentToastId ? { ...prev, isExiting: true } : prev
+      )
+      toastExitTimerRef.current = setTimeout(() => {
+        toastExitTimerRef.current = null
+        setToast((prev) => (prev && prev.id === currentToastId ? null : prev))
+      }, TOAST_EXIT_MS)
+    }, TOAST_VISIBLE_MS)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current)
+      }
+      if (toastExitTimerRef.current) {
+        clearTimeout(toastExitTimerRef.current)
+      }
+    }
   }, [])
 
   // Restore active auth session on startup
@@ -138,7 +177,7 @@ export default function App(): React.JSX.Element {
       } catch (error) {
         console.error('Failed to load habits:', error)
         if (isMounted) {
-          showToast('Could not load saved habits.')
+          showToast('Could not load saved habits.', 'error')
         }
       } finally {
         if (isMounted) {
@@ -196,7 +235,7 @@ export default function App(): React.JSX.Element {
       showToast('Signed out successfully.')
     } catch (error) {
       console.error('Failed to sign out:', error)
-      showToast('Failed to sign out.')
+      showToast('Failed to sign out.', 'error')
     }
   }, [showToast])
 
@@ -218,7 +257,7 @@ export default function App(): React.JSX.Element {
         const rolledBack = { ...settingsRef.current, [key]: prevValue }
         settingsRef.current = rolledBack
         setSettings(rolledBack)
-        showToast('Could not save preference. Please try again.')
+        showToast('Could not save preference. Please try again.', 'error')
         return false
       }
     },
@@ -240,7 +279,7 @@ export default function App(): React.JSX.Element {
       return true
     } catch (error) {
       console.error('Failed to reset settings:', error)
-      showToast('Could not reset preferences. Please try again.')
+      showToast('Could not reset preferences. Please try again.', 'error')
       return false
     }
   }, [reloadHabits, showToast])
@@ -274,7 +313,7 @@ export default function App(): React.JSX.Element {
       }
     } catch (error) {
       console.error('Failed to toggle habit completion:', error)
-      showToast('Failed to update completion.')
+      showToast('Failed to update completion.', 'error')
     }
   }
 
@@ -421,7 +460,7 @@ export default function App(): React.JSX.Element {
         showToast(`Restored "${updated.title}" to active habits.`)
       } catch (error) {
         console.error('Failed to restore habit:', error)
-        showToast('Could not restore this habit. Please try again.')
+        showToast('Could not restore this habit. Please try again.', 'error')
       } finally {
         setRestoringHabitId(null)
       }
@@ -441,13 +480,13 @@ export default function App(): React.JSX.Element {
     return (
       <>
         <LoginPage hasUsers={hasUsers} onAuthSuccess={handleAuthSuccess} />
-        {toastMessage && (
-          <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 animate-bounce">
-            <div className="px-4 py-2.5 bg-[#121212] text-white border-2 border-[#FFD15C] rounded-2xl shadow-[4px_4px_0px_#121212] text-xs sm:text-sm font-black flex items-center gap-2">
-              <SparkleIcon className="w-4 h-4 text-[#FFD15C]" />
-              <span>{toastMessage}</span>
-            </div>
-          </div>
+        {toast && (
+          <Toast
+            key={toast.id}
+            message={toast.message}
+            variant={toast.variant}
+            isExiting={toast.isExiting}
+          />
         )}
       </>
     )
@@ -570,13 +609,13 @@ export default function App(): React.JSX.Element {
         />
 
         {/* Tactile Feedback Toast */}
-        {toastMessage && (
-          <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 animate-bounce">
-            <div className="px-4 py-2.5 bg-[#121212] text-white border-2 border-[#FFD15C] rounded-2xl shadow-[4px_4px_0px_#121212] text-xs sm:text-sm font-black flex items-center gap-2">
-              <SparkleIcon className="w-4 h-4 text-[#FFD15C]" />
-              <span>{toastMessage}</span>
-            </div>
-          </div>
+        {toast && (
+          <Toast
+            key={toast.id}
+            message={toast.message}
+            variant={toast.variant}
+            isExiting={toast.isExiting}
+          />
         )}
       </div>
     </HashRouter>
