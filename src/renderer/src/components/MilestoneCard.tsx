@@ -1,5 +1,5 @@
 import React from 'react'
-import { Award, Check, Lock, RefreshCw, Sparkles, Zap } from 'lucide-react'
+import { Award, RefreshCw, Sparkles, Zap } from 'lucide-react'
 import { HabitMilestoneProgress, MilestoneTier } from '../types/habit'
 import { ChevronRightIcon, Flower2 } from './Icons'
 
