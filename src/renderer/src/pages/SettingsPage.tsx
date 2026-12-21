@@ -1,12 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { HEATMAP_THEMES, HEATMAP_THEME_LIST } from '@shared/settings'
+import { HEATMAP_THEMES, HEATMAP_THEME_LIST, HOME_CATEGORIES } from '@shared/settings'
 import {
   AppSettingKey,
   AppSettings,
   AuthUser,
   DefaultHeatmapView,
-  FilterTab,
   QuickCheckInLevel,
   WeekStartDay
 } from '../types/habit'
@@ -38,14 +37,6 @@ export interface SettingsPageProps {
   onUserUpdated: (user: AuthUser) => void
   onLogout: () => void
 }
-
-const HOME_CATEGORIES: readonly FilterTab[] = [
-  'All',
-  'Fitness',
-  'Coding',
-  'Mindfulness',
-  'Productivity'
-]
 
 const SAMPLE_WEEK_DAYS_DONE = [true, true, false, true, true, false, true]
 

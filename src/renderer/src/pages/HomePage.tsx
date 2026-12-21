@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { HOME_CATEGORIES } from '@shared/settings'
 import { AppSettings, FilterTab, Habit, HeroStatsSummary } from '../types/habit'
 import { getLocalDateString } from '../utils/schedule'
 import { HeroStats } from '../components/HeroStats'
@@ -7,7 +8,7 @@ import { HabitCard } from '../components/HabitCard'
 import { EmptyState } from '../components/EmptyState'
 import { ArchiveIcon, PlusIcon, SearchIcon } from '../components/Icons'
 
-const FILTER_TABS: FilterTab[] = ['All', 'Fitness', 'Coding', 'Mindfulness', 'Productivity']
+const FILTER_TABS: readonly FilterTab[] = HOME_CATEGORIES
 
 type HabitListView = 'active' | 'archived'
 

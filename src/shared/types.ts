@@ -58,7 +58,7 @@ export interface Habit {
   updatedAt: string
 }
 
-export type FilterTab = 'All' | 'Fitness' | 'Coding' | 'Mindfulness' | 'Productivity'
+export type FilterTab = HabitCategory
 
 export interface CreateHabitInput {
   title: string

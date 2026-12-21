@@ -78,12 +78,13 @@ export const HEATMAP_THEME_LIST: readonly HeatmapThemeDefinition[] = [
 const WEEK_START_DAYS: readonly WeekStartDay[] = ['monday', 'sunday']
 const HEATMAP_VIEWS: readonly DefaultHeatmapView[] = ['currentYear', 'last12Months']
 const QUICK_CHECKIN_LEVELS: readonly QuickCheckInLevel[] = [1, 2, 3, 4]
-const HOME_CATEGORIES: readonly FilterTab[] = [
+export const HOME_CATEGORIES: readonly FilterTab[] = [
   'All',
   'Fitness',
   'Coding',
   'Mindfulness',
-  'Productivity'
+  'Productivity',
+  'Daily'
 ]
 const HEATMAP_THEME_IDS: readonly HeatmapTheme[] = ['mint', 'sky', 'coral', 'lilac', 'yellow']
 
