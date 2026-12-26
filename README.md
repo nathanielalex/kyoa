@@ -1,6 +1,6 @@
 # Kyoa
 
-Kyoa is a desktop habit tracker for building consistent routines. It helps you visualize daily progress through contribution heatmaps, track streaks over time, and earn milestone achievements inside a playful Neo-Brutalist interface (see [design.md](design.md)).
+Kyoa is a desktop habit tracker for building consistent routines. It helps you visualize daily progress through contribution heatmaps, track streaks over time, and earn milestone achievements inside a playful interface.
 
 ## Screenshots
 
@@ -18,10 +18,10 @@ Kyoa is a desktop habit tracker for building consistent routines. It helps you v
 
 ## Features
 
-- **Habit Management**: Create, edit, archive/unarchive, and delete habits with custom icons, colors, categories, and schedules.
-- **Daily Check-ins & Heatmaps**: Log daily completions with intensity levels and review progress on a GitHub-style contribution heatmap (`HabitDetailPage`).
-- **Streaks & Overview**: Monitor active streaks and overall completion stats (`HomePage`, `HeroStats`).
-- **Milestones**: Unlock and track milestone achievements (`MilestonesPage`).
+- **Habit Management**: Create, edit, archive/unarchive, and delete habits with icons, colors, categories, and schedules (daily, weekly target, or specific days).
+- **Daily Check-ins & Heatmaps**: Log daily completions with intensity levels, view GitHub-style contribution heatmaps, and inspect monthly breakdowns (`HabitDetailPage`).
+- **Streaks & Overview**: Monitor active streaks and overall completion stats, search habits, filter by category, and switch between Active and Archived views (`HomePage`, `HeroStats`).
+- **Milestones**: Unlock and track per-habit streak milestone achievements (7, 30, 60, 100, and 365 days) (`MilestonesPage`).
 - **Local Authentication & Storage**: Local user accounts backed by per-user SQLite databases via `better-sqlite3`.
 - **Preferences & Account Settings**: Configure Habit & Tracking, Appearance & Feedback, and Profile & Account options on `/settings` (`SettingsPage`).
 
