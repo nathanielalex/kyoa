@@ -2,6 +2,20 @@
 
 Kyoa is a desktop habit tracker for building consistent routines. It helps you visualize daily progress through contribution heatmaps, track streaks over time, and earn milestone achievements inside a playful Neo-Brutalist interface (see [design.md](design.md)).
 
+## Screenshots
+
+### Dashboard
+
+![Kyoa Dashboard](screenshots/home-dashboard.png)
+
+### Habit Detail & Contribution Heatmap
+
+![Kyoa Habit Detail and Heatmap](screenshots/habit-detail.png)
+
+### Milestones
+
+![Kyoa Milestones](screenshots/milestones.png)
+
 ## Features
 
 - **Habit Management**: Create, edit, archive/unarchive, and delete habits with custom icons, colors, categories, and schedules.
